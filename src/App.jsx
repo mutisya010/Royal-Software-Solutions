@@ -11,6 +11,7 @@ import GetQuote from './components/GetQuote'
 import FahariAcademia from './components/FahariAcademia'
 import FahariLedger from './components/FahariLedger'
 import FahariNexus from './components/FahariNexus'
+import UpdatesNews from './components/UpdatesNews'
 import Footer from './components/Footer'
 import { NavProvider, useNav } from './context/NavContext'
 
@@ -28,6 +29,7 @@ import SettingsPage from './portal/Settings'
 import UsersRoles from './portal/UsersRoles'
 import DocumentStudio from './portal/document-studio/DocumentStudio'
 import PlannerHub from './portal/planner/PlannerHub'
+import NewsUpdatesManager from './portal/NewsUpdatesManager'
 import ModuleRouteGuard from './portal/shared/ModuleRouteGuard'
 
 // Client Portal
@@ -66,6 +68,7 @@ function AppContent() {
         <Route path="/fahari-academia" element={<FahariAcademia />} />
         <Route path="/fahari-ledger" element={<FahariLedger />} />
         <Route path="/fahari-nexus" element={<FahariNexus />} />
+        <Route path="/updates" element={<UpdatesNews standalone />} />
 
         {/* Founder Portfolio - Direct Unlinked URL */}
         <Route path="/james" element={<FounderPortfolio />} />
@@ -92,6 +95,7 @@ function AppContent() {
           <Route path="users-roles" element={<ModuleRouteGuard moduleId="users-roles"><UsersRoles /></ModuleRouteGuard>} />
           <Route path="document-studio" element={<ModuleRouteGuard moduleId="document-studio"><DocumentStudio /></ModuleRouteGuard>} />
           <Route path="planner" element={<ModuleRouteGuard moduleId="planner"><PlannerHub /></ModuleRouteGuard>} />
+          <Route path="news-updates" element={<NewsUpdatesManager />} />
         </Route>
 
         {/* Client Portal Routes */}

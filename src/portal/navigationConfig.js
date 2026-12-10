@@ -34,7 +34,8 @@ import {
     FileCheck,
     ShieldCheck,
     UserCog,
-    KeyRound
+    KeyRound,
+    Newspaper
 } from 'lucide-react';
 
 /**
@@ -79,6 +80,14 @@ export const MODULE_NAV_CONFIG = [
         icon: LayoutDashboard,
         path: '/portal/admin/dashboard',
         roles: ['Admin', 'Finance', 'Sales', 'Support'],
+        hasSubmenu: false
+    },
+    {
+        id: 'news-updates',
+        label: 'Updates & News',
+        icon: Newspaper,
+        path: '/portal/admin/news-updates',
+        roles: ['Admin', 'Sales', 'Support'],
         hasSubmenu: false
     },
     {

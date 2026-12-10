@@ -3,6 +3,7 @@ import Services from './Services'
 import WhyUs from './WhyUs'
 import Testimonials from './Testimonials'
 import Industries from './Industries'
+import UpdatesNews from './UpdatesNews'
 import Manifesto from './Manifesto'
 import ContactCTA from './ContactCTA'
 import SEO from './SEO'
@@ -20,6 +21,7 @@ const Home = () => {
             <WhyUs />
             <Testimonials />
             <Industries />
+            <UpdatesNews />
             <Manifesto />
             <ContactCTA />
         </>

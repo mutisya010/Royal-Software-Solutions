@@ -1,570 +1,456 @@
-import React, { useState } from 'react'
-import { ArrowRight, CheckCircle, Database, Server, Shield, Globe, Cpu, BarChart, Users, BookOpen, Truck, Building, Activity, Briefcase } from 'lucide-react'
+import { useState } from 'react'
+import {
+    Activity,
+    ArrowRight,
+    ArrowUpRight,
+    BarChart3,
+    Building2,
+    CheckCircle2,
+    Cloud,
+    Code2,
+    Cpu,
+    Database,
+    Globe,
+    GraduationCap,
+    HeartHandshake,
+    Landmark,
+    Lock,
+    MessageCircle,
+    Phone,
+    ShoppingBag,
+    Smartphone,
+    Stethoscope,
+    Users,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion as Motion, useReducedMotion } from 'framer-motion'
 import SEO from './SEO'
+import './academiaRevamp.css'
 
-const erpFeatures = [
+const EASE_ENTERPRISE = [0.22, 1, 0.36, 1]
+
+const ECOSYSTEM_SUITES = [
     {
-        id: 'student-info',
-        title: 'Student Information Management',
-        description: 'Maintain comprehensive digital records of all students including personal details, academic history, disciplinary records, health information, and family contacts in a secure, centralized database. Enables powerful search, custom reporting, and automated document generation for quick access to student files.'
+        id: 'academia',
+        category: 'education-finance',
+        name: 'Fahari Academia',
+        sector: 'Schools, TVETs & Colleges',
+        icon: GraduationCap,
+        desc: 'Automated M-Pesa fee reconciliation, CBC, KCSE & TVET assessments, parent SMS receipts, HR payroll, and procurement in one institutional login.',
+        tags: ['M-Pesa Paybill', 'CBC & KNEC', 'KRA P10 Payroll'],
+        link: '/fahari-academia',
+        cta: 'Explore Fahari Academia',
     },
     {
-        id: 'academic-perf',
-        title: 'Academic Performance Tracking',
-        description: 'Monitor student progress over time with detailed analytics, continuous assessment tracking, and automated generation of insightful performance reports and transcripts. Identify learning gaps early with predictive analytics and easily share performance dashboards with parents.'
+        id: 'nexus',
+        category: 'business-public',
+        name: 'Fahari Nexus',
+        sector: 'SMEs, Retail & Distribution',
+        icon: ShoppingBag,
+        desc: 'Multi-branch inventory control, tiered LPO procurement, KRA eTIMS fiscal invoicing, M-Pesa settlement, and real-time P&L dashboards.',
+        tags: ['KRA eTIMS', 'Multi-Branch Stock', '3-Way LPO Match'],
+        link: '/fahari-nexus',
+        cta: 'Explore Fahari Nexus',
     },
     {
-        id: 'curriculum',
-        title: 'CBC, KCSE, IGCSE Aligned',
-        description: 'Fully customized to support multiple curriculum standards simultaneously, ensuring seamless compliance with local and international educational grading systems. Built-in rubrics and competency tracking for CBC, along with standardized reporting for 8-4-4 and IGCSE.'
+        id: 'ledger',
+        category: 'education-finance',
+        name: 'Fahari Ledger',
+        sector: 'SACCOs & Microfinance',
+        icon: Landmark,
+        desc: 'Double-entry member savings and share ledgers, guarantor-locked loans, M-Pesa C2B/B2C disbursements, and automated SASRA statutory packs.',
+        tags: ['M-Pesa C2B & B2C', 'SASRA Compliant', 'Member Portal'],
+        link: '/fahari-ledger',
+        cta: 'Explore Fahari Ledger',
     },
     {
-        id: 'payment',
-        title: 'Bank & M-Pesa Integration',
-        description: 'Automate fee collection and reconciliation with direct integrations to major banks and mobile money platforms (M-Pesa) for instant payment reflection. Dramatically reduces manual data entry, helps track defaulters automatically, and sends instant SMS receipts to parents upon payment.'
+        id: 'aid',
+        category: 'business-public',
+        name: 'Fahari Aid',
+        sector: 'NGOs & Foundations',
+        icon: HeartHandshake,
+        desc: 'Multi-donor grant tracking, field imprest reconciliation, beneficiary M-Pesa disbursements, and donor-ready IFRS financial reporting.',
+        tags: ['Multi-Donor Grants', 'Field Imprest', 'IFRS Audit'],
+        link: '/get-quote?service=Fahari%20Aid',
+        cta: 'Book NGO Demo',
     },
     {
-        id: 'timetable',
-        title: 'Timetable & Exam Systems',
-        description: 'Intelligently generate clash-free timetables considering teacher availability and room capacities. Manage exam scheduling, seating arrangements, securely process examination results, and calculate complex weighted averages effortlessly.'
+        id: 'gov',
+        category: 'business-public',
+        name: 'Fahari Gov',
+        sector: 'MDAs & Public Sector',
+        icon: Building2,
+        desc: 'Own-source revenue collection, digital permits and cess, eCitizen & M-Pesa reconciliation, and PFM Act compliant vote-head accounting.',
+        tags: ['eCitizen Sync', 'PFM Act Ledger', 'Audit Locked'],
+        link: '/get-quote?service=Fahari%20Gov',
+        cta: 'Book MDA Demo',
     },
     {
-        id: 'finance',
-        title: 'Finance & Core Accounting',
-        description: 'A complete financial management suite tailored for educational institutions. Handle complex fee structures, generate invoices, track departmental expenses, manage budgets, and produce comprehensive financial reporting like income statements and balance sheets.'
+        id: 'care',
+        category: 'business-public',
+        name: 'Fahari Care',
+        sector: 'Health Institutions',
+        icon: Stethoscope,
+        desc: 'Connected outpatient triage, ward billing, SHA pre-authorisations and claims tracking, pharmacy batch inventory, and lab result routing.',
+        tags: ['SHA Claims', 'EMR & Triage', 'Pharmacy & Lab'],
+        link: '/get-quote?service=Fahari%20Care',
+        cta: 'Book Health Demo',
+    },
+]
+
+const SUITE_FILTERS = [
+    { id: 'all', label: 'All 6 Suites' },
+    { id: 'education-finance', label: 'Education & Finance' },
+    { id: 'business-public', label: 'Business, NGOs, MDAs & Health' },
+]
+
+const CUSTOM_CAPABILITIES = [
+    {
+        icon: Code2,
+        title: 'Custom Enterprise ERPs',
+        desc: 'Bespoke operational platforms tailored to complex multi-entity or industry-specific workflows.',
     },
     {
-        id: 'hr',
-        title: 'HR & Payroll Management',
-        description: 'Digitize your entire staff management workflow. Handle employee records, monitor daily attendance, process leave applications online, and automate complex payroll processing including all statutory deductions (PAYE, NHIF, NSSF) and tax compliance.'
+        icon: Smartphone,
+        title: 'Web & Mobile Applications',
+        desc: 'Fast, resilient web portals, Android/iOS apps, and offline-capable field tools built for East Africa.',
     },
     {
-        id: 'portals',
-        title: 'Parent & Teacher Portals',
-        description: 'Provide dedicated, secure interfaces for parents and teachers. Parents can track their child\'s progress, view report cards, and check fee balances. Teachers can efficiently manage grading, record attendance, issue assignments, and communicate securely with parents.'
-    }
-];
+        icon: Activity,
+        title: 'M-Pesa, eTIMS & Bank APIs',
+        desc: 'Direct Daraja C2B/B2C, KRA eTIMS, eCitizen, SHA, and core banking integrations with audit logging.',
+    },
+    {
+        icon: BarChart3,
+        title: 'POS & Supply Chain Systems',
+        desc: 'High-volume retail point of sale, warehouse telemetry, and fleet dispatch tools synced to finance.',
+    },
+]
+
+const CONSULTING_STEPS = [
+    { n: '01', title: 'System & Workflow Analysis', desc: 'We audit current bottlenecks, revenue leakage points, and compliance obligations on site.' },
+    { n: '02', title: 'Process & Architecture Design', desc: 'We map a clean, unified target architecture that eliminates duplicate data entry.' },
+    { n: '03', title: 'Security & Compliance Hardening', desc: 'Role-based access, encrypted backups, and statutory alignment built in from day one.' },
+    { n: '04', title: '24-Hour Rollout & Staff Training', desc: 'Guided data migration, hands-on training in English & Swahili, and ongoing local SLA support.' },
+]
+
+const ARCHITECTURE_PILLARS = [
+    { icon: Lock, title: 'Unified Authentication', desc: 'Single sign-on across every Fahari module with session security and audit trails.' },
+    { icon: Users, title: 'Granular RBAC', desc: 'Strict role-based approvals for directors, bursars, procurement leads, and auditors.' },
+    { icon: Globe, title: 'East Africa API Layer', desc: 'Pre-wired connectors for M-Pesa Daraja, KRA eTIMS, SMS gateways, and bank feeds.' },
+    { icon: Database, title: 'Double-Entry Core', desc: 'Immutable financial journals engineered to stay balanced to the cent across modules.' },
+    { icon: Cpu, title: 'Real-Time Analytics', desc: 'Live executive dashboards, arrears alerts, and statutory export packs on demand.' },
+    { icon: Cloud, title: 'Automated Daily Backups', desc: 'Encrypted cloud replication with high-availability monitoring and disaster recovery.' },
+]
 
 const ProductsServices = () => {
-    const [activeFeature, setActiveFeature] = useState(erpFeatures[0]);
+    const [activeFilter, setActiveFilter] = useState('all')
+    const prefersReducedMotion = useReducedMotion()
+
+    const visibleSuites =
+        activeFilter === 'all'
+            ? ECOSYSTEM_SUITES
+            : ECOSYSTEM_SUITES.filter((s) => s.category === activeFilter)
+
+    const fadeUp = (delay = 0) =>
+        prefersReducedMotion
+            ? { initial: false, animate: { opacity: 1, y: 0 } }
+            : {
+                  initial: { opacity: 0, y: 12 },
+                  animate: { opacity: 1, y: 0 },
+                  transition: { duration: 0.42, delay, ease: EASE_ENTERPRISE },
+              }
+
+    const revealOnScroll = (delay = 0) =>
+        prefersReducedMotion
+            ? { initial: false, whileInView: { opacity: 1, y: 0 } }
+            : {
+                  initial: { opacity: 0, y: 14 },
+                  whileInView: { opacity: 1, y: 0 },
+                  viewport: { once: true, amount: 0.14 },
+                  transition: { duration: 0.42, delay, ease: EASE_ENTERPRISE },
+              }
 
     return (
-        <div className="products-services-page">
+        <div className="fa-page">
             <SEO
-                title="The Fahari Ecosystem — School, Business & SACCO Software"
-                description="Explore the full Fahari product suite — Fahari Academia for schools, Fahari Nexus for businesses, and Fahari Ledger for SACCOs. Built in Kenya. Live in 24 hours."
+                title="The Fahari Ecosystem — Schools, Business, SACCO, NGO, MDA & Health Software"
+                description="Explore all 6 production-ready Fahari suites, custom software engineering, and IT advisory by Royal Software Solutions. Built in Kenya. Start a 14-day free trial."
                 path="/products-services"
             />
-            {/* 1. Page Hero Section */}
-            <section className="corporate-hero">
-                <div className="stars-container">
-                    <div className="stars-sm"></div>
-                    <div className="stars-md"></div>
-                    <div className="stars-lg"></div>
+
+            {/* 1. ECOSYSTEM HERO */}
+            <section className="gq-hero" style={{ paddingBottom: '84px' }} aria-labelledby="ecosystem-hero-heading">
+                <div className="rss-hero-grid" aria-hidden="true" />
+                <div className="fa-hero-glow" aria-hidden="true" />
+
+                <div className="fa-container">
+                    <Motion.span className="rss-eyebrow" {...fadeUp(0.04)}>
+                        <span className="rss-eyebrow-dot" aria-hidden="true" />
+                        The Fahari Ecosystem · Royal Software Solutions
+                    </Motion.span>
+
+                    <Motion.h1 id="ecosystem-hero-heading" className="gq-hero-title" {...fadeUp(0.1)}>
+                        One Ecosystem. <span className="fa-accent">Six Production-Ready Suites.</span>
+                    </Motion.h1>
+
+                    <Motion.p className="gq-hero-sub" {...fadeUp(0.16)}>
+                        From schools and SACCOs to enterprises, NGOs, MDAs, and health institutions — every Fahari suite shares one resilient core, native M-Pesa reconciliation, and 24-hour go-live.
+                    </Motion.p>
+
+                    <Motion.div className="rss-hero-actions" style={{ marginBottom: '2rem' }} {...fadeUp(0.22)}>
+                        <Link to="/get-quote" className="rss-btn-primary">
+                            Book a Free Demo <ArrowRight size={17} />
+                        </Link>
+                        <a href="#fahari-suites" className="rss-btn-secondary">
+                            Explore All 6 Suites
+                        </a>
+                    </Motion.div>
+
+                    <Motion.div className="rss-trust-strip" style={{ marginBottom: 0 }} {...fadeUp(0.28)}>
+                        <span className="rss-trust-pill">
+                            <CheckCircle2 size={14} aria-hidden="true" /> 14-Day Free Trial
+                        </span>
+                        <span className="rss-trust-pill">
+                            <CheckCircle2 size={14} aria-hidden="true" /> M-Pesa &amp; KRA eTIMS Native
+                        </span>
+                        <span className="rss-trust-pill">
+                            <CheckCircle2 size={14} aria-hidden="true" /> Live in 24 Hours
+                        </span>
+                    </Motion.div>
                 </div>
-                <div className="container hero-container">
-                    <div className="hero-content text-center">
-                        <div className="corporate-badge animate-fade-in-up">Enterprise Software Ecosystem</div>
-                        <h1 className="hero-title animate-fade-in-up delay-100">
-                            Innovative Solutions Built <br /><span className="text-secondary">for Unstoppable Growth</span>
-                        </h1>
-                        <p className="hero-subtitle animate-fade-in-up delay-200">
-                            From Academic ERPs to Enterprise Platforms, Royal Software Solutions delivers research-driven, scalable technology systems designed for African institutions and businesses.
-                        </p>
-                        <div className="hero-buttons animate-fade-in-up delay-300">
-                            <Link to="/get-quote" className="btn btn-primary">
-                                Get a Quote <ArrowRight size={18} />
-                            </Link>
-                            <a href="#fahari" className="btn btn-outline">
-                                Explore FAHARI <Activity size={18} />
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div className="hero-bg-overlay"></div>
             </section>
 
-            {/* 2. School Management Systems */}
-            <section id="academic-erp" className="section corporate-academic-erp bg-light">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2 className="section-title">Academic ERP & School Management</h2>
-                        <p className="section-subtitle">
-                            Comprehensive digital platforms designed to streamline academic and administrative operations.
+            {/* 2. THE 6 PRODUCTION-READY FAHARI SUITES */}
+            <section id="fahari-suites" className="fa-section fa-section--alt" aria-labelledby="suites-heading">
+                <div className="fa-container">
+                    <Motion.div className="fa-section-header" {...revealOnScroll(0)}>
+                        <span className="rss-section-kicker">Flagship Product Suites</span>
+                        <h2 id="suites-heading" className="fa-section-title">
+                            Purpose-built software for East African institutions.
+                        </h2>
+                        <p className="fa-section-sub">
+                            Every suite is live, tested in real Kenyan and East African environments, and backed by local on-site support.
                         </p>
+                    </Motion.div>
+
+                    <div className="rss-filter-bar" role="tablist" aria-label="Filter Fahari suites">
+                        {SUITE_FILTERS.map((f) => {
+                            const isActive = f.id === activeFilter
+                            return (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={isActive}
+                                    className={`rss-filter-pill ${isActive ? 'is-active' : ''}`}
+                                    onClick={() => setActiveFilter(f.id)}
+                                >
+                                    {isActive && (
+                                        <Motion.span
+                                            layoutId={prefersReducedMotion ? undefined : 'ps-suite-filter-bg'}
+                                            className="rss-filter-pill-bg"
+                                            transition={{ duration: 0.24, ease: EASE_ENTERPRISE }}
+                                        />
+                                    )}
+                                    <span>{f.label}</span>
+                                </button>
+                            )
+                        })}
                     </div>
-                    <div className="corporate-erp-container">
-                        <div className="erp-content">
-                            <ul className="corporate-feature-list interactive-list">
-                                {erpFeatures.map(feature => (
-                                    <li
-                                        key={feature.id}
-                                        className={`corporate-feature-item ${activeFeature.id === feature.id ? 'active' : ''}`}
-                                        onClick={() => setActiveFeature(feature)}
+
+                    <AnimatePresence mode="wait">
+                        <Motion.div
+                            key={activeFilter}
+                            className="rss-industries-grid"
+                            style={{ marginBottom: 0 }}
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                            transition={{ duration: 0.26, ease: EASE_ENTERPRISE }}
+                        >
+                            {visibleSuites.map((suite, idx) => {
+                                const Icon = suite.icon
+                                return (
+                                    <Motion.article
+                                        key={suite.id}
+                                        className="rss-sector-card"
+                                        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={{ once: true, amount: 0.12 }}
+                                        transition={{
+                                            duration: 0.36,
+                                            delay: prefersReducedMotion ? 0 : idx * 0.05,
+                                            ease: EASE_ENTERPRISE,
+                                        }}
                                     >
-                                        <CheckCircle size={20} className="icon-check text-secondary" />
-                                        <span>{feature.title}</span>
-                                    </li>
+                                        <div className="rss-sector-card-top">
+                                            <span className="rss-sector-icon-badge" aria-hidden="true">
+                                                <Icon size={20} />
+                                            </span>
+                                            <div className="rss-sector-badges">
+                                                <span className="rss-product-tag">{suite.sector}</span>
+                                                <span className="rss-ready-pill">
+                                                    <span className="rss-live-tag-dot" aria-hidden="true" />
+                                                    Ready
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="rss-sector-card-body">
+                                            <h3>{suite.name}</h3>
+                                            <p>{suite.desc}</p>
+                                        </div>
+
+                                        <div className="rss-sector-tags">
+                                            {suite.tags.map((tag) => (
+                                                <span key={tag} className="rss-sector-tag">
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+
+                                        <Link to={suite.link} className="rss-sector-link">
+                                            <span>{suite.cta}</span>
+                                            <ArrowUpRight size={15} aria-hidden="true" />
+                                        </Link>
+                                    </Motion.article>
+                                )
+                            })}
+                        </Motion.div>
+                    </AnimatePresence>
+                </div>
+            </section>
+
+            {/* 3. CUSTOM ENGINEERING & IT ADVISORY */}
+            <section className="fa-section fa-section--deep" aria-labelledby="custom-advisory-heading">
+                <div className="fa-container">
+                    <Motion.div className="fa-section-header" {...revealOnScroll(0)}>
+                        <span className="rss-section-kicker">Custom Engineering &amp; Advisory</span>
+                        <h2 id="custom-advisory-heading" className="fa-section-title">
+                            Need a bespoke system or digital transformation partner?
+                        </h2>
+                        <p className="fa-section-sub">
+                            Beyond our ready-to-launch Fahari suites, our engineering team designs custom enterprise systems, API integrations, and modernization roadmaps.
+                        </p>
+                    </Motion.div>
+
+                    <div className="ps-advisory-grid">
+                        <div className="ps-custom-grid">
+                            {CUSTOM_CAPABILITIES.map((cap, idx) => {
+                                const Icon = cap.icon
+                                return (
+                                    <Motion.article
+                                        key={cap.title}
+                                        className="ps-custom-card"
+                                        {...revealOnScroll(0.05 + idx * 0.06)}
+                                    >
+                                        <span className="fa-role-icon" aria-hidden="true">
+                                            <Icon size={19} />
+                                        </span>
+                                        <h3>{cap.title}</h3>
+                                        <p>{cap.desc}</p>
+                                    </Motion.article>
+                                )
+                            })}
+                        </div>
+
+                        <Motion.div className="gq-side-card" {...revealOnScroll(0.14)}>
+                            <span className="gq-side-kicker">IT Consulting Pathway</span>
+                            <h3 className="gq-side-heading">How we modernize institutions cleanly</h3>
+                            <div className="gq-timeline">
+                                {CONSULTING_STEPS.map((step) => (
+                                    <div key={step.n} className="gq-tl-row">
+                                        <span className="gq-tl-badge" aria-hidden="true">
+                                            {step.n}
+                                        </span>
+                                        <div>
+                                            <span className="gq-tl-title">{step.title}</span>
+                                            <span className="gq-tl-desc">{step.desc}</span>
+                                        </div>
+                                    </div>
                                 ))}
-                            </ul>
-                            <div className="erp-cta mt-4">
-                                <Link to="/get-quote" className="btn btn-secondary">Request School Demo</Link>
                             </div>
-                        </div>
-                        <div className="erp-visual">
-                            <div className="corporate-details-panel">
-                                <div key={activeFeature.id} className="feature-details-card">
-                                    <div className="feature-icon-header">
-                                        <CheckCircle size={32} className="text-secondary mb-3" />
-                                    </div>
-                                    <h3 className="feature-title-large">{activeFeature.title}</h3>
-                                    <div className="feature-divider"></div>
-                                    <p className="feature-description-large">{activeFeature.description}</p>
-                                </div>
+                            <div style={{ marginTop: '1.5rem' }}>
+                                <Link to="/get-quote?service=Custom%20Software%20Development" className="rss-btn-primary" style={{ width: '100%' }}>
+                                    Discuss Your Custom Project <ArrowRight size={16} />
+                                </Link>
                             </div>
-                        </div>
+                        </Motion.div>
                     </div>
                 </div>
             </section>
 
-            {/* 3. Custom Software Development */}
-            <section className="section custom-dev bg-white">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2 className="section-title">Custom Software Development</h2>
-                        <p className="section-subtitle">
-                            We design and develop tailored software systems for businesses and institutions across industries.
+            {/* 4. SHARED CLOUD ARCHITECTURE */}
+            <section className="fa-section fa-section--alt" aria-labelledby="architecture-heading">
+                <div className="fa-container">
+                    <Motion.div className="fa-section-header" {...revealOnScroll(0)}>
+                        <span className="rss-section-kicker">Shared Core Infrastructure</span>
+                        <h2 id="architecture-heading" className="fa-section-title">
+                            Secure, modular architecture built for scale.
+                        </h2>
+                        <p className="fa-section-sub">
+                            Every Fahari suite runs on the same battle-tested core — so your security, compliance, and uptime are guaranteed from day one.
                         </p>
-                    </div>
-          <style>{`
-            .bento-grid {
-              display: grid;
-              grid-template-columns: repeat(3, 1fr);
-              gap: 1.5rem;
-              margin-top: 3.5rem;
-            }
-            .bento-col-2 { grid-column: span 2; }
-            .bento-col-1 { grid-column: span 1; }
-            
-            .bento-item {
-              background: white;
-              border-radius: 24px;
-              padding: 2.5rem;
-              position: relative;
-              overflow: hidden;
-              border: 1px solid #e2e8f0;
-              box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
-              transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-              display: flex;
-              flex-direction: column;
-              justify-content: flex-start;
-              z-index: 1;
-              text-decoration: none;
-            }
-            .bento-item:hover {
-              transform: translateY(-8px);
-              box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
-              border-color: var(--module-color);
-            }
-            .bento-bg-glow {
-              position: absolute;
-              top: -50%;
-              right: -50%;
-              width: 200%;
-              height: 200%;
-              background: radial-gradient(circle at center, var(--module-color-light) 0%, transparent 50%);
-              opacity: 0;
-              transition: opacity 0.5s ease;
-              z-index: -1;
-              pointer-events: none;
-            }
-            .bento-item:hover .bento-bg-glow { opacity: 1; }
-            .bento-icon-wrapper {
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              width: 64px;
-              height: 64px;
-              border-radius: 18px;
-              background: #f8fafc;
-              color: var(--module-color);
-              margin-bottom: 2rem;
-              transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            }
-            .bento-item:hover .bento-icon-wrapper {
-              transform: scale(1.1) rotate(5deg);
-              background: var(--module-color);
-              color: white;
-              box-shadow: 0 15px 20px -5px var(--module-color-shadow);
-            }
-            .bento-title { font-size: 1.4rem; font-weight: 800; color: #1e293b; margin-bottom: 1rem; }
-            .bento-desc { color: #64748b; font-size: 1.05rem; line-height: 1.6; }
-            
-            @media (max-width: 992px) { .bento-grid { grid-template-columns: repeat(2, 1fr); } .bento-col-2 { grid-column: span 2; } .bento-col-1 { grid-column: span 1; } }
-            @media (max-width: 768px) { .bento-grid { grid-template-columns: 1fr; } .bento-col-2, .bento-col-1 { grid-column: span 1; } }
-          `}</style>
+                    </Motion.div>
 
-          <div className="corporate-services-grid bento-grid">
-            {[
-              {
-                title: "ERP Systems",
-                desc: "For All Industries",
-                icon: <Database size={28} />,
-                color: "#10b981", colorLight: "rgba(16,185,129,0.1)", colorShadow: "rgba(16,185,129,0.3)",
-                span: "bento-col-2"
-              },
-              {
-                title: "Point of Sale (POS)",
-                desc: "Retail & Wholesale Systems",
-                icon: <Activity size={28} />,
-                color: "#3b82f6", colorLight: "rgba(59,130,246,0.1)", colorShadow: "rgba(59,130,246,0.3)",
-                span: "bento-col-1"
-              },
-              {
-                title: "Inventory Management",
-                desc: "Stock & Supply Chain",
-                icon: <Server size={28} />,
-                color: "#ec4899", colorLight: "rgba(236,72,153,0.1)", colorShadow: "rgba(236,72,153,0.3)",
-                span: "bento-col-1"
-              },
-              {
-                title: "Financial & Accounting",
-                desc: "Core Finance Systems",
-                icon: <BarChart size={28} />,
-                color: "#8b5cf6", colorLight: "rgba(139,92,246,0.1)", colorShadow: "rgba(139,92,246,0.3)",
-                span: "bento-col-2"
-              },
-              {
-                title: "Web & Mobile Apps",
-                desc: "iOS, Android & Hybrid",
-                icon: <Globe size={28} />,
-                color: "#14b8a6", colorLight: "rgba(20,184,166,0.1)", colorShadow: "rgba(20,184,166,0.3)",
-                span: "bento-col-2"
-              },
-              {
-                title: "CRM Systems",
-                desc: "Customer Relationship Management",
-                icon: <Users size={28} />,
-                color: "#C89B2A", colorLight: "rgba(200,155,42,0.1)", colorShadow: "rgba(200,155,42,0.3)",
-                span: "bento-col-1"
-              }
-            ].map((mod, i) => (
-              <div 
-                key={i} 
-                className={`corporate-card bento-item animations-fade-in ${mod.span}`} 
-                style={{ 
-                  animationDelay: `${i * 0.1}s`,
-                  '--module-color': mod.color,
-                  '--module-color-light': mod.colorLight,
-                  '--module-color-shadow': mod.colorShadow
-                }}
-              >
-                <div className="bento-bg-glow"></div>
-                <div className="bento-icon-wrapper">
-                  {mod.icon}
-                </div>
-                <h3 className="bento-title">{mod.title}</h3>
-                <p className="bento-desc">{mod.desc}</p>
-              </div>
-            ))}
-          </div>
-                    <div className="section-cta text-center mt-5">
-                        <Link to="/get-quote" className="btn btn-primary">Discuss Your Project</Link>
+                    <div className="ps-arch-grid">
+                        {ARCHITECTURE_PILLARS.map((item, idx) => {
+                            const Icon = item.icon
+                            return (
+                                <Motion.div
+                                    key={item.title}
+                                    className="ps-arch-card"
+                                    {...revealOnScroll(0.04 + idx * 0.05)}
+                                >
+                                    <span className="gq-product-icon" aria-hidden="true">
+                                        <Icon size={18} />
+                                    </span>
+                                    <div>
+                                        <h3>{item.title}</h3>
+                                        <p>{item.desc}</p>
+                                    </div>
+                                </Motion.div>
+                            )
+                        })}
                     </div>
                 </div>
             </section>
 
-            {/* 4. IT Consulting */}
-            <section className="section it-consulting animated-gradient-bg">
-                <div className="container relative z-2">
-                    <div className="section-header text-center">
-                        <h2 className="section-title text-white">IT Consulting & Digital Transformation</h2>
-                        <p className="section-subtitle text-white-80">
-                            We guide institutions through technology modernization and operational optimization.
-                        </p>
-                    </div>
-
-                    <div className="corporate-pathway">
-                        <div className="corporate-pathway-line"></div>
-                        <div className="corporate-pathway-list">
-                            <div className="corporate-node">
-                                <div className="corporate-node-icon">
-                                    <Activity size={24} />
-                                </div>
-                                <span>System Analysis</span>
-                            </div>
-                            <div className="corporate-node">
-                                <div className="corporate-node-icon">
-                                    <BarChart size={24} />
-                                </div>
-                                <span>Process Optimization</span>
-                            </div>
-                            <div className="corporate-node">
-                                <div className="corporate-node-icon">
-                                    <Cpu size={24} />
-                                </div>
-                                <span>Tech Strategy</span>
-                            </div>
-                            <div className="corporate-node">
-                                <div className="corporate-node-icon">
-                                    <Shield size={24} />
-                                </div>
-                                <span>Security Audits</span>
+            {/* 5. FINAL CONVERSION CTA */}
+            <section className="rss-cta-section" aria-labelledby="ecosystem-cta-heading">
+                <div className="rss-cta-container">
+                    <Motion.div className="rss-cta-card" {...revealOnScroll(0)}>
+                        <div className="rss-cta-glow" aria-hidden="true" />
+                        <div className="rss-cta-inner">
+                            <span className="rss-eyebrow">
+                                <span className="rss-eyebrow-dot" aria-hidden="true" />
+                                20-Min On-Site Demo · 14-Day Free Trial
+                            </span>
+                            <h2 id="ecosystem-cta-heading" className="rss-cta-title">
+                                Ready to transform your institution or enterprise?
+                            </h2>
+                            <p className="rss-cta-subtitle">
+                                Book a free 20-minute demo tailored to your sector and start your 14-day free trial — backed by our local team in Kenya.
+                            </p>
+                            <div className="rss-cta-actions">
+                                <Link to="/get-quote" className="rss-btn-primary">
+                                    Book Your Free Demo <ArrowRight size={17} />
+                                </Link>
+                                <a href="tel:+254759437978" className="rss-btn-secondary">
+                                    <Phone size={16} aria-hidden="true" /> Call: +254 759 437 978
+                                </a>
+                                <a
+                                    href="https://wa.me/254759437978?text=Hi%2C%20I%27d%20like%20to%20explore%20the%20Fahari%20Ecosystem."
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rss-btn-whatsapp"
+                                >
+                                    <MessageCircle size={16} aria-hidden="true" /> WhatsApp Us Now
+                                </a>
                             </div>
                         </div>
-                    </div>
-
-                    <div className="text-center mt-5">
-                        <Link to="/get-quote" className="btn btn-cyber-outline">Book a Consultation</Link>
-                    </div>
-                </div>
-            </section>
-
-            {/* 5. FAHARI Ecosystem (Flagship) */}
-            <section id="fahari" className="section corporate-ecosystem bg-white">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <div className="corporate-badge animate-fade-in-up">Platform Flagship</div>
-                        <h2 className="section-title animate-fade-in-up delay-100">FAHARI – The Unified SaaS Ecosystem</h2>
-                        <p className="section-subtitle animate-fade-in-up delay-200">
-                            FAHARI is a modular, cloud-based software ecosystem built by Royal Software Solutions to integrate core business and institutional functions into seamless digital platforms.
-                        </p>
-                    </div>
-
-                    <div className="corporate-architecture-wrapper">
-                        <div className="corporate-suite-grid">
-                            {/* Education Solutions */}
-                            <div className="corporate-cluster">
-                                <div className="cluster-header bg-primary text-white">
-                                    <h3 className="cluster-title">Education Solutions</h3>
-                                </div>
-                                <div className="cluster-body">
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Academia</h4>
-                                        <p>Primary & Secondary School Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Campus</h4>
-                                        <p>Tertiary & University Management</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Enterprise Solutions */}
-                            <div className="corporate-cluster">
-                                <div className="cluster-header bg-secondary text-white">
-                                    <h3 className="cluster-title">Enterprise Solutions</h3>
-                                </div>
-                                <div className="cluster-body">
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Salesforce</h4>
-                                        <p>POS, Sales & Inventory</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Financials</h4>
-                                        <p>Accounting & Financial Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Workforce</h4>
-                                        <p>Human Resource & Payroll</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Connect</h4>
-                                        <p>Customer Relationship Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Flow</h4>
-                                        <p>Supply Chain Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Zenith</h4>
-                                        <p>Business Intelligence & Analytics</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Vault</h4>
-                                        <p>Secure Document & Data Management</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Industry Solutions */}
-                            <div className="corporate-cluster">
-                                <div className="cluster-header bg-dark text-white">
-                                    <h3 className="cluster-title">Industry Solutions</h3>
-                                </div>
-                                <div className="cluster-body">
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Hospitality</h4>
-                                        <p>Hotel & Reservation Systems</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Industrial</h4>
-                                        <p>Manufacturing ERP</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Transporter</h4>
-                                        <p>Logistics & Fleet Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Construct</h4>
-                                        <p>Construction Project Management</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Care</h4>
-                                        <p>Healthcare Management Systems</p>
-                                    </div>
-                                    <div className="corporate-suite-card">
-                                        <h4>Fahari Aid</h4>
-                                        <p>NGO & Donor Management Systems</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* 6. Platform Architecture */}
-            <section className="section corporate-architecture bg-light">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2 className="section-title">Secure & Scalable Architecture</h2>
-                        <p className="section-subtitle">
-                            FAHARI is designed as a modular SaaS ecosystem built on a shared core infrastructure.
-                        </p>
-                    </div>
-                    <div className="corporate-arch-grid">
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Shield className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>Unified Auth</span>
-                        </div>
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Users className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>RBAC</span>
-                        </div>
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Activity className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>Integration API</span>
-                        </div>
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Database className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>Data Lake</span>
-                        </div>
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Activity className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>Analytics Engine</span>
-                        </div>
-                        <div className="corporate-arch-node">
-                            <div className="corporate-arch-icon-wrapper">
-                                <Shield className="corporate-arch-icon text-primary" />
-                            </div>
-                            <span>Cloud Backup</span>
-                        </div>
-                    </div>
-
-                    <div className="corporate-base-plate mt-5">
-                        <div className="corporate-base-glow"></div>
-                        <p className="corporate-base-text">Enterprise Cloud Infrastructure</p>
-                    </div>
-                </div>
-            </section>
-
-            {/* 7. Industries We Serve */}
-            <section className="section corporate-industries bg-white">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2 className="section-title animate-fade-in-up">Industries We Serve</h2>
-                        <p className="section-subtitle animate-fade-in-up delay-100">
-                            Delivering specialized technological solutions across multiple sectors.
-                        </p>
-                    </div>
-          <style>{`
-            .premium-target-grid {
-              display: flex;
-              flex-wrap: wrap;
-              justify-content: center;
-              gap: 1.5rem;
-              margin-top: 3rem;
-            }
-            .premium-target-item {
-              background: white;
-              border: 1px solid #e2e8f0;
-              border-radius: 50px;
-              padding: 0.75rem 2rem 0.75rem 0.75rem;
-              display: flex;
-              align-items: center;
-              gap: 1rem;
-              box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
-              transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-              cursor: default;
-            }
-            .premium-target-item:hover {
-              transform: translateY(-5px);
-              box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
-              border-color: #C89B2A;
-            }
-            .premium-target-icon {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              width: 48px;
-              height: 48px;
-              border-radius: 50%;
-              background: rgba(200, 155, 42, 0.1);
-              color: #C89B2A;
-              transition: all 0.3s ease;
-            }
-            .premium-target-item:hover .premium-target-icon {
-              background: #C89B2A;
-              color: white;
-            }
-            .premium-target-text {
-              font-weight: 600;
-              color: #1e293b;
-              font-size: 1.05rem;
-            }
-          `}</style>
-          
-          <div className="corporate-industries-grid premium-target-grid">
-            {[
-              { icon: <BookOpen size={24} />, text: "Education" },
-              { icon: <Users size={24} />, text: "Retail & Commerce" },
-              { icon: <Activity size={24} />, text: "Healthcare" },
-              { icon: <Cpu size={24} />, text: "Manufacturing" },
-              { icon: <Truck size={24} />, text: "Logistics" },
-              { icon: <Building size={24} />, text: "Construction" },
-              { icon: <Globe size={24} />, text: "NGOs" },
-              { icon: <Briefcase size={24} />, text: "Hospitality" }
-            ].map((item, i) => (
-              <div key={i} className="corporate-industry-card premium-target-item animations-fade-in" style={{ animationDelay: `${i * 0.1}s` }}>
-                <div className="premium-target-icon">
-                  {item.icon}
-                </div>
-                <span className="premium-target-text">{item.text}</span>
-              </div>
-            ))}
-          </div>
-                </div>
-            </section>
-
-            {/* 8. Call to Action */}
-            <section className="section corporate-cta-banner">
-                <div className="corporate-cta-overlay"></div>
-                <div className="container text-center relative z-2">
-                    <h2 className="corporate-cta-title">Ready to transform your institution or enterprise?</h2>
-                    <p className="corporate-cta-subtitle">Let us design a scalable, secure digital solution tailored to your operational needs.</p>
-                    <Link to="/get-quote" className="btn btn-primary mt-4">Get a Free Quote</Link>
+                    </Motion.div>
                 </div>
             </section>
         </div>
