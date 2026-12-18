@@ -1,63 +1,147 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    Sparkles, Plus, Calendar, Clock, CheckCircle2,
-    CheckSquare, Coffee, Video, ChevronRight, Edit3
+    Plus,
+    Calendar,
+    Clock,
+    CheckSquare,
+    Coffee,
+    Video,
+    Play,
+    Pause,
+    RotateCcw,
+    ChevronDown,
+    ChevronRight,
+    Edit3,
+    Sun
 } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
-import ListPageHeader from '../shared/ListPageHeader';
 import StatusPillBadge from '../shared/StatusPillBadge';
+import './plannerRevamp.css';
 
-const timeSlots = [
-    '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM',
-    '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM',
-    '04:00 PM', '05:00 PM', '06:00 PM'
+const TIME_SLOTS = [
+    { hour: 8, label: '08:00 AM' },
+    { hour: 9, label: '09:00 AM' },
+    { hour: 10, label: '10:00 AM' },
+    { hour: 11, label: '11:00 AM' },
+    { hour: 12, label: '12:00 PM' },
+    { hour: 13, label: '01:00 PM' },
+    { hour: 14, label: '02:00 PM' },
+    { hour: 15, label: '03:00 PM' },
+    { hour: 16, label: '04:00 PM' },
+    { hour: 17, label: '05:00 PM' },
+    { hour: 18, label: '06:00 PM' }
 ];
 
+const formatTimer = (sec) => {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+};
+
 const MyDayView = ({ onSelectTask }) => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    const noteStorageKey = `royal_myday_note_${todayKey}`;
+
     const [tasks, setTasks] = useState([]);
     const [meetings, setMeetings] = useState([]);
-    const [quickTaskTitle, setQuickTaskTitle] = useState('');
     const [loading, setLoading] = useState(true);
-    const [dailyNote, setDailyNote] = useState('');
+
+    // Smart Quick-Add State
+    const [quickTitle, setQuickTitle] = useState('');
+    const [quickPriority, setQuickPriority] = useState('NORMAL');
+    const [quickCategory, setQuickCategory] = useState('WORK');
+
+    // View & Filter State
+    const [filter, setFilter] = useState('all'); // 'all' | 'remaining' | 'completed'
+    const [showCompleted, setShowCompleted] = useState(true);
+    const [dailyNote, setDailyNote] = useState(() => {
+        try {
+            return localStorage.getItem(noteStorageKey) || '';
+        } catch {
+            return '';
+        }
+    });
+
+    // Built-In Pomodoro Focus Timer (25m focus / 5m break)
+    const [timerMode, setTimerMode] = useState('focus'); // 'focus' | 'break'
+    const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+    const [timerRunning, setTimerRunning] = useState(false);
 
     useEffect(() => {
-        loadMyDay();
-        const onTaskUpdated = () => loadMyDay();
-        window.addEventListener('planner:taskUpdated', onTaskUpdated);
-        return () => window.removeEventListener('planner:taskUpdated', onTaskUpdated);
-    }, []);
+        if (!timerRunning) return undefined;
+        const interval = setInterval(() => {
+            setSecondsLeft((prev) => {
+                if (prev <= 1) {
+                    setTimerRunning(false);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [timerRunning]);
 
-    const loadMyDay = async () => {
+    const loadMyDay = useCallback(async () => {
         try {
             setLoading(true);
-            const today = new Date().toISOString().split('T')[0];
             const [taskList, meetingList] = await Promise.all([
-                apiClient.planner.tasks.list({ view: 'my-tasks', due_date: today }),
+                apiClient.planner.tasks.list({ view: 'my-tasks', due_date: todayKey }),
                 apiClient.planner.meetings.list()
             ]);
-            setTasks(taskList);
-            setMeetings(meetingList.filter(m => m.start_time?.startsWith(today)));
+            setTasks(Array.isArray(taskList) ? taskList : []);
+            setMeetings(
+                (Array.isArray(meetingList) ? meetingList : []).filter((m) =>
+                    String(m.start_time || '').startsWith(todayKey)
+                )
+            );
         } catch (err) {
             console.error('Failed to load My Day:', err);
         } finally {
             setLoading(false);
         }
-    };
+    }, [todayKey]);
+
+    useEffect(() => {
+        let active = true;
+        Promise.all([
+            apiClient.planner.tasks.list({ view: 'my-tasks', due_date: todayKey }),
+            apiClient.planner.meetings.list()
+        ])
+            .then(([taskList, meetingList]) => {
+                if (!active) return;
+                setTasks(Array.isArray(taskList) ? taskList : []);
+                setMeetings(
+                    (Array.isArray(meetingList) ? meetingList : []).filter((m) =>
+                        String(m.start_time || '').startsWith(todayKey)
+                    )
+                );
+            })
+            .catch((err) => console.error('Failed to load My Day:', err))
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        const onTaskUpdated = () => loadMyDay();
+        window.addEventListener('planner:taskUpdated', onTaskUpdated);
+        return () => {
+            active = false;
+            window.removeEventListener('planner:taskUpdated', onTaskUpdated);
+        };
+    }, [todayKey, loadMyDay]);
 
     const handleQuickAdd = async (e) => {
         e.preventDefault();
-        if (!quickTaskTitle.trim()) return;
+        if (!quickTitle.trim()) return;
         try {
-            const today = new Date().toISOString().split('T')[0];
             const newTask = await apiClient.planner.tasks.create({
-                title: quickTaskTitle,
-                due_date: today,
-                category: 'PERSONAL',
-                priority: 'NORMAL',
-                is_personal: true
+                title: quickTitle.trim(),
+                due_date: todayKey,
+                category: quickCategory,
+                priority: quickPriority,
+                is_personal: quickCategory === 'PERSONAL'
             });
-            setTasks([newTask, ...tasks]);
-            setQuickTaskTitle('');
+            setTasks((prev) => [newTask, ...prev]);
+            setQuickTitle('');
         } catch (err) {
             console.error('Failed to quick-add task:', err);
         }
@@ -66,140 +150,304 @@ const MyDayView = ({ onSelectTask }) => {
     const handleToggleTask = async (taskId) => {
         try {
             const updated = await apiClient.planner.tasks.toggleStatus(taskId);
-            setTasks(tasks.map(t => t.id === taskId ? updated : t));
+            setTasks((prev) => prev.map((t) => (t.id === taskId ? updated : t)));
         } catch (err) {
             console.error('Failed to toggle task:', err);
         }
     };
 
-    return (
-        <div className="planner-container animations-fade-in">
-            <ListPageHeader
-                title="My Day • Focus Workspace"
-                subtitle={`Concentrated execution list for ${new Date().toLocaleDateString('en-KE', { weekday: 'long', month: 'long', day: 'numeric' })}`}
-            />
+    const handleNoteChange = (val) => {
+        setDailyNote(val);
+        try {
+            localStorage.setItem(noteStorageKey, val);
+        } catch {
+            // Ignore storage quota errors
+        }
+    };
 
-            {/* Quick Add Bar */}
-            <form onSubmit={handleQuickAdd} style={{ display: 'flex', gap: '10px' }}>
+    const switchTimerMode = (mode) => {
+        setTimerRunning(false);
+        setTimerMode(mode);
+        setSecondsLeft(mode === 'focus' ? 25 * 60 : 5 * 60);
+    };
+
+    const remainingTasks = useMemo(() => tasks.filter((t) => t.status !== 'COMPLETED'), [tasks]);
+    const completedTasks = useMemo(() => tasks.filter((t) => t.status === 'COMPLETED'), [tasks]);
+    const completionPct = tasks.length > 0 ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+    const currentHour = new Date().getHours();
+
+    return (
+        <div className="pl-page">
+            {/* Dark-Teal Focus Header + Pomodoro Timer */}
+            <div className="pl-header">
+                <div className="pl-header-left">
+                    <div className="pl-badges">
+                        <span className="pl-pill pl-pill-orange">
+                            <Sun size={12} /> My Day · Focus Workspace
+                        </span>
+                        <span className="pl-pill pl-pill-emerald">
+                            {completedTasks.length} / {tasks.length} Completed
+                        </span>
+                    </div>
+                    <h1 className="pl-title">
+                        {new Date().toLocaleDateString('en-KE', { weekday: 'long', month: 'long', day: 'numeric' })}
+                    </h1>
+                    <p className="pl-subtitle">
+                        Stay locked in on today&apos;s deliverables, live meetings, and deep-work sessions.
+                    </p>
+
+                    <div className="pl-progress-wrap">
+                        <div className="pl-progress-meta">
+                            <span>Daily Completion</span>
+                            <strong>{completionPct}%</strong>
+                        </div>
+                        <div className="pl-progress-track">
+                            <div className="pl-progress-fill" style={{ width: `${completionPct}%` }} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Built-in Focus Timer */}
+                <div className="pl-header-right">
+                    <div className="pl-timer-box">
+                        <Clock size={16} color="#ff9c7a" />
+                        <span className="pl-timer-digits">{formatTimer(secondsLeft)}</span>
+                        <button
+                            type="button"
+                            className="pl-btn pl-btn-primary"
+                            style={{ padding: '6px 10px', fontSize: 12 }}
+                            onClick={() => setTimerRunning((r) => !r)}
+                        >
+                            {timerRunning ? <Pause size={13} /> : <Play size={13} />}
+                            {timerRunning ? 'Pause' : 'Focus'}
+                        </button>
+                        <button
+                            type="button"
+                            className="pl-btn pl-btn-ghost"
+                            style={{ padding: '6px 8px' }}
+                            onClick={() => switchTimerMode(timerMode)}
+                            title="Reset timer"
+                        >
+                            <RotateCcw size={13} />
+                        </button>
+                        <button
+                            type="button"
+                            className="pl-btn pl-btn-ghost"
+                            style={{ padding: '6px 9px', fontSize: 11.5 }}
+                            onClick={() => switchTimerMode(timerMode === 'focus' ? 'break' : 'focus')}
+                        >
+                            {timerMode === 'focus' ? '5m Break' : '25m Focus'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Smart Quick-Add Bar */}
+            <form onSubmit={handleQuickAdd} className="pl-quick-add">
                 <input
                     type="text"
-                    value={quickTaskTitle}
-                    onChange={(e) => setQuickTaskTitle(e.target.value)}
-                    placeholder="Add an actionable focus task for today and press Enter..."
-                    style={{
-                        flex: 1,
-                        padding: '13px 18px',
-                        borderRadius: '10px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '14px',
-                        background: '#ffffff',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
-                    }}
+                    className="pl-quick-input"
+                    value={quickTitle}
+                    onChange={(e) => setQuickTitle(e.target.value)}
+                    placeholder="Capture a focus task for today and press Enter..."
                 />
-                <button
-                    type="submit"
-                    className="btn-planner-quick primary"
-                    style={{ padding: '0 24px', fontSize: '14px' }}
+                <select
+                    className="pl-quick-select"
+                    value={quickPriority}
+                    onChange={(e) => setQuickPriority(e.target.value)}
+                    aria-label="Task priority"
                 >
-                    <Plus size={16} /> Add to My Day
+                    <option value="URGENT">Urgent</option>
+                    <option value="HIGH">High</option>
+                    <option value="NORMAL">Normal</option>
+                </select>
+                <select
+                    className="pl-quick-select"
+                    value={quickCategory}
+                    onChange={(e) => setQuickCategory(e.target.value)}
+                    aria-label="Task category"
+                >
+                    <option value="WORK">Work</option>
+                    <option value="PERSONAL">Personal</option>
+                </select>
+                <button type="submit" className="pl-btn pl-btn-primary">
+                    <Plus size={15} /> Add to My Day
                 </button>
             </form>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '20px' }}>
-                {/* 1. Tasks To Accomplish */}
-                <div className="portal-content-card" style={{ padding: '24px' }}>
-                    <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <CheckSquare size={18} color="#005f73" /> Today's Deliverables ({tasks.filter(t => t.status === 'COMPLETED').length}/{tasks.length})
-                    </h3>
-
-                    {tasks.length === 0 ? (
-                        <div style={{ padding: '40px 20px', textAlign: 'center', color: '#94a3b8' }}>
-                            <Coffee size={36} color="#cbd5e1" style={{ margin: '0 auto 10px' }} />
-                            <p style={{ margin: 0, fontWeight: 600 }}>Your daily agenda is clear.</p>
-                            <p style={{ fontSize: '12px', margin: '4px 0 0' }}>Type above to queue up your high-priority items.</p>
-                        </div>
-                    ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {tasks.map(t => (
-                                <div
-                                    key={t.id}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between',
-                                        padding: '12px 16px',
-                                        background: t.status === 'COMPLETED' ? '#f8fafc' : '#ffffff',
-                                        borderRadius: '10px',
-                                        border: '1px solid #e2e8f0',
-                                        transition: 'all 0.15s ease'
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
-                                        <input
-                                            type="checkbox"
-                                            checked={t.status === 'COMPLETED'}
-                                            onChange={() => handleToggleTask(t.id)}
-                                            style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                                        />
-                                        <div
-                                            onClick={() => onSelectTask && onSelectTask(t)}
-                                            style={{ cursor: 'pointer', flex: 1 }}
-                                        >
-                                            <div style={{
-                                                fontSize: '0.92rem',
-                                                fontWeight: 700,
-                                                color: t.status === 'COMPLETED' ? '#94a3b8' : '#0f172a',
-                                                textDecoration: t.status === 'COMPLETED' ? 'line-through' : 'none'
-                                            }}>
-                                                {t.title}
-                                            </div>
-                                            <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px' }}>
-                                                {t.reference_code} {t.project_name ? `• ${t.project_name}` : ''}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <StatusPillBadge status={t.priority} />
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* 2. Today's Hourly Schedule & Syncs */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div className="portal-content-card" style={{ padding: '24px' }}>
-                        <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Calendar size={18} color="#0a9396" /> Hourly Schedule
+            {/* Split Focus Workspace */}
+            <div className="pl-grid-2">
+                {/* Left: Today's Deliverables */}
+                <div className="pl-card">
+                    <div className="pl-card-head">
+                        <h3 className="pl-card-title">
+                            <CheckSquare size={17} color="#e6511e" /> Today&apos;s Deliverables
                         </h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '350px', overflowY: 'auto' }}>
-                            {timeSlots.map(time => (
-                                <div key={time} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
-                                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#64748b', width: '65px' }}>{time}</span>
-                                    <div style={{ flex: 1, minHeight: '26px', background: '#f8fafc', borderRadius: '6px', border: '1px dashed #e2e8f0', display: 'flex', alignItems: 'center', padding: '0 10px', fontSize: '0.78rem', color: '#94a3b8' }}>
-                                        Open focus block
-                                    </div>
-                                </div>
+                        <div className="pl-chips">
+                            {[
+                                { id: 'all', label: `All (${tasks.length})` },
+                                { id: 'remaining', label: `Remaining (${remainingTasks.length})` },
+                                { id: 'completed', label: `Done (${completedTasks.length})` }
+                            ].map((c) => (
+                                <button
+                                    key={c.id}
+                                    type="button"
+                                    className={`pl-chip ${filter === c.id ? 'active' : ''}`}
+                                    onClick={() => setFilter(c.id)}
+                                >
+                                    {c.label}
+                                </button>
                             ))}
                         </div>
                     </div>
 
-                    {/* Today's Meetings */}
-                    <div className="portal-content-card" style={{ padding: '24px' }}>
-                        <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Video size={18} color="#2563eb" /> Meetings Today ({meetings.length})
-                        </h3>
-                        {meetings.length === 0 ? (
-                            <p style={{ margin: 0, fontSize: '0.84rem', color: '#94a3b8' }}>No scheduled meetings today.</p>
-                        ) : (
-                            meetings.map(m => (
-                                <div key={m.id} style={{ padding: '10px 12px', background: '#eff6ff', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '8px' }}>
-                                    <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e40af' }}>{m.title}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#3b82f6', marginTop: '3px' }}>
-                                        {new Date(m.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {loading && tasks.length === 0 ? (
+                        <div className="pl-empty">Loading today&apos;s focus list...</div>
+                    ) : tasks.length === 0 ? (
+                        <div className="pl-empty">
+                            <Coffee size={32} color="#94a3b8" style={{ marginBottom: 8 }} />
+                            <div style={{ fontWeight: 700, color: '#0f172a' }}>Your daily agenda is clear.</div>
+                            <div style={{ marginTop: 3 }}>Use the quick-add bar above to queue your top priorities.</div>
+                        </div>
+                    ) : (
+                        <div className="pl-list">
+                            {filter !== 'completed' &&
+                                remainingTasks.map((task) => (
+                                    <div key={task.id} className="pl-task-row">
+                                        <div className="pl-task-left">
+                                            <input
+                                                type="checkbox"
+                                                className="pl-check"
+                                                checked={false}
+                                                onChange={() => handleToggleTask(task.id)}
+                                            />
+                                            <div onClick={() => onSelectTask && onSelectTask(task)}>
+                                                <div className="pl-task-title">{task.title}</div>
+                                                <div className="pl-task-meta">
+                                                    <span>{task.reference_code || 'TSK'}</span>
+                                                    <span>· {task.category || 'WORK'}</span>
+                                                    {task.project_name && <span>· {task.project_name}</span>}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <StatusPillBadge status={task.priority || 'NORMAL'} />
                                     </div>
+                                ))}
+
+                            {filter !== 'remaining' && completedTasks.length > 0 && (
+                                <div style={{ marginTop: filter === 'all' ? 10 : 0 }}>
+                                    {filter === 'all' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowCompleted((s) => !s)}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: 6,
+                                                background: 'none',
+                                                border: 'none',
+                                                color: '#64748b',
+                                                fontSize: 12,
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                                marginBottom: 8
+                                            }}
+                                        >
+                                            {showCompleted ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                            Completed Today ({completedTasks.length})
+                                        </button>
+                                    )}
+
+                                    {(showCompleted || filter === 'completed') && (
+                                        <div className="pl-list">
+                                            {completedTasks.map((task) => (
+                                                <div key={task.id} className="pl-task-row done">
+                                                    <div className="pl-task-left">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="pl-check"
+                                                            checked
+                                                            onChange={() => handleToggleTask(task.id)}
+                                                        />
+                                                        <div onClick={() => onSelectTask && onSelectTask(task)}>
+                                                            <div className="pl-task-title">{task.title}</div>
+                                                            <div className="pl-task-meta">
+                                                                <span>{task.reference_code || 'TSK'}</span>
+                                                                <span>· Completed</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <StatusPillBadge status={task.priority || 'NORMAL'} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
-                            ))
-                        )}
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Right: Live Timeline & Persisted Daily Scratchpad */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                    <div className="pl-card">
+                        <div className="pl-card-head">
+                            <div>
+                                <h3 className="pl-card-title">
+                                    <Calendar size={17} color="#06272e" /> Today&apos;s Schedule (EAT)
+                                </h3>
+                                <p className="pl-card-sub">{meetings.length} meeting{meetings.length === 1 ? '' : 's'} scheduled</p>
+                            </div>
+                        </div>
+
+                        <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+                            {TIME_SLOTS.map((slot) => {
+                                const slotMeetings = meetings.filter((m) => {
+                                    const dt = new Date(m.start_time);
+                                    return !Number.isNaN(dt.getTime()) && dt.getHours() === slot.hour;
+                                });
+                                const isNow = slot.hour === currentHour;
+                                return (
+                                    <div key={slot.hour} className={`pl-slot ${isNow ? 'is-now' : ''}`}>
+                                        <span className="pl-slot-time">
+                                            {slot.label}
+                                            {isNow && <div style={{ fontSize: 10, fontWeight: 800 }}>NOW</div>}
+                                        </span>
+                                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                            {slotMeetings.length > 0 ? (
+                                                slotMeetings.map((m) => (
+                                                    <div key={m.id} className="pl-meeting-chip">
+                                                        <Video size={13} color="#ff9c7a" />
+                                                        <span>{m.title}</span>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                                                    {isNow ? 'Active focus block' : 'Open focus window'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="pl-card">
+                        <div className="pl-card-head" style={{ marginBottom: 10 }}>
+                            <div>
+                                <h3 className="pl-card-title">
+                                    <Edit3 size={16} color="#e6511e" /> Daily Scratchpad &amp; Reflection
+                                </h3>
+                                <p className="pl-card-sub">Auto-saved locally for {todayKey}</p>
+                            </div>
+                        </div>
+                        <textarea
+                            className="pl-scratchpad"
+                            value={dailyNote}
+                            onChange={(e) => handleNoteChange(e.target.value)}
+                            placeholder="Jot down quick meeting takeaways, blockers, or end-of-day wins..."
+                        />
                     </div>
                 </div>
             </div>
@@ -208,4 +456,3 @@ const MyDayView = ({ onSelectTask }) => {
 };
 
 export default MyDayView;
-

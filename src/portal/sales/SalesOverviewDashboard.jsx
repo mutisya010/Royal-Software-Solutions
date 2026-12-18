@@ -1,422 +1,367 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import {
     TrendingUp,
     Users,
     Target,
-    CheckCircle,
-    DollarSign,
-    Plus,
+    CheckCircle2,
     FileText,
-    Layers,
     FileCheck,
     Clock,
-    ArrowUpRight,
+    Plus,
+    ArrowRight,
+    ShieldCheck,
     Briefcase,
-    UserPlus
+    Layers
 } from 'lucide-react';
 import {
     ResponsiveContainer,
-    AreaChart,
-    Area,
+    BarChart,
+    Bar,
     XAxis,
     YAxis,
     CartesianGrid,
     Tooltip,
-    BarChart,
-    Bar
+    AreaChart,
+    Area
 } from 'recharts';
 import { apiClient } from '../../services/apiClient';
 import { canAccessNavItem } from '../navigationConfig';
-import '../shared/portalShared.css';
+import { formatKesFull, formatKesShort } from './salesPermissions';
+import './salesRevamp.css';
+
+const STAGE_ORDER = ['NEW', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'WON'];
 
 const SalesOverviewDashboard = ({
     leads = [],
     deals = [],
     quotations = [],
     rfqs = [],
+    activities = [],
+    salesPerms,
+    pipelineScope = 'team',
+    onChangePipelineScope,
     onNavigateView
 }) => {
-    // Dynamic user & tenant identification
-    const [currentUser, setCurrentUser] = useState(() => apiClient.auth.getCurrentUser());
+    const currentUser = useMemo(() => apiClient.auth.getCurrentUser(), []);
 
-    useEffect(() => {
-        let isMounted = true;
-        apiClient.auth.getProfile()
-            .then(profile => {
-                if (isMounted && profile) setCurrentUser(profile);
-            })
-            .catch(() => {});
-        return () => { isMounted = false; };
-    }, []);
+    const canAccessCatalogue = useMemo(
+        () =>
+            canAccessNavItem(
+                {
+                    permissions: [
+                        'royalsoftwares.view_productservice',
+                        'royalsoftwares.add_productservice',
+                        'pos.view_product',
+                        'pos.add_product',
+                        'royalsoftwares.can_manage_pricing'
+                    ],
+                    roles: ['Admin', 'Sales', 'Finance']
+                },
+                currentUser
+            ),
+        [currentUser]
+    );
 
-    const userDisplayName = useMemo(() => {
-        if (!currentUser) return 'Commercial Leader';
-        return currentUser.first_name ||
-            (currentUser.full_name ? currentUser.full_name.split(' ')[0] : null) ||
-            currentUser.username ||
-            currentUser.name ||
-            'Commercial Leader';
-    }, [currentUser]);
+    const displayName =
+        currentUser?.first_name ||
+        (currentUser?.full_name ? currentUser.full_name.split(' ')[0] : null) ||
+        currentUser?.username ||
+        'Sales Team';
 
-    const canAccessCatalogue = useMemo(() => {
-        return canAccessNavItem(
-            {
-                permissions: [
-                    'royalsoftwares.view_productservice',
-                    'royalsoftwares.add_productservice',
-                    'pos.view_product',
-                    'pos.add_product',
-                    'royalsoftwares.can_manage_pricing'
-                ],
-                roles: ['Admin', 'Sales', 'Finance']
-            },
-            currentUser
-        );
-    }, [currentUser]);
-
-    const userRoleBadge = useMemo(() => {
-        if (!currentUser) return 'Executive Commercial Workspace';
-        if (currentUser.is_superuser) return 'Executive Workspace';
-        const primaryRole = (Array.isArray(currentUser.roles) && currentUser.roles.length > 0)
-            ? currentUser.roles[0]
-            : (currentUser.role || (currentUser.is_staff ? 'Sales Admin' : 'Sales Lead'));
-        return `${primaryRole} Workspace`;
-    }, [currentUser]);
-
-    const companyName = useMemo(() => {
-        return currentUser?.company_name || currentUser?.organization || 'Royal Software Solutions';
-    }, [currentUser]);
-    // Pipeline stats calculated from real data
     const stats = useMemo(() => {
-        const totalLeads = leads.length;
-        const activeDeals = deals.filter(d => d.stage !== 'WON' && d.stage !== 'LOST').length;
-        const wonDeals = deals.filter(d => d.stage === 'WON').length;
-        const lostDeals = deals.filter(d => d.stage === 'LOST').length;
-        const closedDeals = wonDeals + lostDeals;
-        const winRate = closedDeals > 0 ? Math.round((wonDeals / closedDeals) * 100) : (wonDeals > 0 ? 100 : 0);
-        const totalPipelineValue = deals
-            .filter(d => d.stage !== 'LOST')
-            .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+        const activeLeads = leads.filter((l) => String(l.status || '').toUpperCase() !== 'CONVERTED').length;
 
-        return [
-            {
-                title: 'Total Leads',
-                value: totalLeads,
-                trend: totalLeads > 0 ? `${totalLeads} in pipeline` : 'No leads captured',
-                icon: <Users size={20} />,
-                color: '#16657a',
-                bg: '#f0fdfa'
-            },
-            {
-                title: 'Active Deals',
-                value: activeDeals,
-                trend: activeDeals > 0 ? `${activeDeals} deals in motion` : 'Open new deals',
-                icon: <Target size={20} />,
-                color: '#7c3aed',
-                bg: '#f5f3ff'
-            },
-            {
-                title: 'Won Deals',
-                value: wonDeals,
-                trend: closedDeals > 0 ? `${winRate}% close rate` : 'Awaiting close',
-                icon: <CheckCircle size={20} />,
-                color: '#10b981',
-                bg: '#ecfdf5'
-            },
-            {
-                title: 'Pipeline Value',
-                value: `KES ${totalPipelineValue.toLocaleString()}`,
-                trend: quotations.length > 0 ? `${quotations.length} quotes generated` : '0 quotes',
-                icon: <DollarSign size={20} />,
-                color: '#ec5224',
-                bg: '#fff7ed'
-            }
-        ];
-    }, [leads, deals, quotations]);
+        const openDeals = deals.filter((d) => {
+            const st = String(d.stage || d.status || '').toUpperCase();
+            return st !== 'WON' && st !== 'LOST' && st !== 'CLOSED_WON' && st !== 'CLOSED_LOST';
+        });
+        const wonDeals = deals.filter((d) => {
+            const st = String(d.stage || d.status || '').toUpperCase();
+            return st === 'WON' || st === 'CLOSED_WON';
+        });
+        const lostDeals = deals.filter((d) => {
+            const st = String(d.stage || d.status || '').toUpperCase();
+            return st === 'LOST' || st === 'CLOSED_LOST';
+        });
 
-    // Stage breakdown calculated strictly from real deals
-    const stageData = useMemo(() => [
-        { stage: 'New', count: deals.filter(d => (d.stage || '').toUpperCase() === 'NEW').length },
-        { stage: 'Contacted', count: deals.filter(d => (d.stage || '').toUpperCase() === 'CONTACTED').length },
-        { stage: 'Qualified', count: deals.filter(d => (d.stage || '').toUpperCase() === 'QUALIFIED').length },
-        { stage: 'Proposal', count: deals.filter(d => (d.stage || '').toUpperCase() === 'PROPOSAL').length },
-        { stage: 'Negotiation', count: deals.filter(d => (d.stage || '').toUpperCase() === 'NEGOTIATION').length },
-        { stage: 'Won', count: deals.filter(d => (d.stage || '').toUpperCase() === 'WON').length }
-    ], [deals]);
+        const openPipelineKes = openDeals.reduce((sum, d) => sum + Number(d.value || d.amount || 0), 0);
+        const closedWonKes = wonDeals.reduce((sum, d) => sum + Number(d.value || d.amount || 0), 0);
+        const closedTotal = wonDeals.length + lostDeals.length;
+        const winRate = closedTotal > 0 ? Math.round((wonDeals.length / closedTotal) * 100) : 0;
+        const pendingQuotes = quotations.filter((q) => {
+            const st = String(q.status || '').toUpperCase();
+            return st === 'DRAFT' || st === 'SENT' || st === 'PENDING';
+        }).length;
+        const openRfqs = rfqs.filter((r) => String(r.status || '').toUpperCase() !== 'RESPONDED').length;
 
-    // Live quotation & pipeline chart data
-    const chartData = useMemo(() => {
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const now = new Date();
-        const currentMonthIdx = now.getMonth();
-        // Last 6 months
-        const points = [];
-        for (let i = 5; i >= 0; i--) {
-            const mIdx = (currentMonthIdx - i + 12) % 12;
-            const name = monthNames[mIdx];
-            // Filter quotations or deals in this month
-            const monthDeals = deals.filter(d => {
-                if (!d.created_on) return false;
-                const dDate = new Date(d.created_on);
-                return dDate.getMonth() === mIdx;
-            });
-            const pipelineVal = monthDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-            const wonVal = monthDeals.filter(d => d.stage === 'WON').reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-            points.push({
-                month: name,
-                pipeline: pipelineVal,
-                revenue: wonVal
-            });
-        }
-        return points;
-    }, [deals]);
+        // Funnel chart by stage
+        const stageCounts = {};
+        const stageValues = {};
+        STAGE_ORDER.forEach((s) => {
+            stageCounts[s] = 0;
+            stageValues[s] = 0;
+        });
+        deals.forEach((d) => {
+            const raw = String(d.stage || 'NEW').toUpperCase();
+            const bucket = STAGE_ORDER.find((s) => raw.includes(s)) || 'NEW';
+            stageCounts[bucket] += 1;
+            stageValues[bucket] += Number(d.value || d.amount || 0);
+        });
+        const funnelData = STAGE_ORDER.map((s) => ({
+            stage: s.charAt(0) + s.slice(1).toLowerCase(),
+            count: stageCounts[s],
+            value: stageValues[s]
+        }));
+
+        const hotDeals = [...openDeals]
+            .sort((a, b) => Number(b.value || b.amount || 0) - Number(a.value || a.amount || 0))
+            .slice(0, 5);
+
+        const pendingActivities = activities
+            .filter((a) => String(a.status || '').toUpperCase() !== 'COMPLETED')
+            .slice(0, 5);
+
+        return {
+            activeLeads,
+            openDealsCount: openDeals.length,
+            openPipelineKes,
+            wonCount: wonDeals.length,
+            closedWonKes,
+            winRate,
+            pendingQuotes,
+            openRfqs,
+            funnelData,
+            hotDeals,
+            pendingActivities
+        };
+    }, [leads, deals, quotations, rfqs, activities]);
 
     return (
-        <div className="portal-page-container animations-fade-in">
-            {/* 1. Executive Welcome Hero (Dynamic Identification) */}
-            <div style={{
-                background: 'linear-gradient(135deg, #16657a 0%, #0b2b35 100%)',
-                color: '#ffffff',
-                borderRadius: 20,
-                padding: '2rem 2.5rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '1.5rem',
-                boxShadow: '0 8px 24px -4px rgba(11, 43, 53, 0.25)'
-            }}>
-                <div>
-                    <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#99f6e4', fontWeight: 700 }}>
-                        {userRoleBadge}
-                    </span>
-                    <h1 style={{ fontSize: '1.85rem', fontWeight: 800, margin: '0.35rem 0 0.5rem 0', color: '#ffffff' }}>
-                        Welcome back, {userDisplayName}!
-                    </h1>
-                    <p style={{ margin: 0, fontSize: '0.92rem', color: '#cbd5e1', maxWidth: '520px', lineHeight: 1.5 }}>
-                        Here is your commercial pipeline momentum, active RFQs, and quotation delivery progress for {companyName}.
+        <div className="sl-page">
+            {/* Dark-Teal Commercial Command Header */}
+            <div className="sl-header">
+                <div className="sl-header-left">
+                    <div className="sl-badges">
+                        <span className="sl-pill sl-pill-orange">
+                            <ShieldCheck size={12} />{' '}
+                            {salesPerms?.canViewAllSales
+                                ? (pipelineScope === 'team' ? 'Full Commercial Pipeline' : 'My Pipeline')
+                                : 'My Pipeline Only'}
+                        </span>
+                        <span className="sl-pill sl-pill-emerald">
+                            {stats.openDealsCount} Open Deals · KES
+                        </span>
+                    </div>
+                    <h1 className="sl-title">Commercial &amp; Sales Command Center</h1>
+                    <p className="sl-subtitle">
+                        Welcome back, {displayName}. Track lead velocity, KES pipeline value, quotations, and daily follow-ups.
                     </p>
                 </div>
 
-                {/* Quick Action Tiles (Reference Image 1 & 2) */}
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <button
-                        type="button"
-                        onClick={() => onNavigateView && onNavigateView('leads')}
-                        style={{
-                            background: 'rgba(255, 255, 255, 0.15)',
-                            backdropFilter: 'blur(10px)',
-                            border: '1px solid rgba(255, 255, 255, 0.25)',
-                            color: '#ffffff',
-                            padding: '0.75rem 1.15rem',
-                            borderRadius: 12,
-                            fontSize: '0.86rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <UserPlus size={16} /> Capture Lead
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => onNavigateView && onNavigateView('quotations')}
-                        style={{
-                            background: 'rgba(255, 255, 255, 0.12)',
-                            backdropFilter: 'blur(10px)',
-                            border: '1px solid rgba(255, 255, 255, 0.2)',
-                            color: '#ffffff',
-                            padding: '0.75rem 1.15rem',
-                            borderRadius: 12,
-                            fontSize: '0.86rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <FileText size={16} /> New Quotation
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => onNavigateView && onNavigateView('rfqs')}
-                        style={{
-                            background: 'rgba(255, 255, 255, 0.12)',
-                            backdropFilter: 'blur(10px)',
-                            border: '1px solid rgba(255, 255, 255, 0.2)',
-                            color: '#ffffff',
-                            padding: '0.75rem 1.15rem',
-                            borderRadius: 12,
-                            fontSize: '0.86rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <FileCheck size={16} /> Review RFQs
-                    </button>
-
-                    {canAccessCatalogue && (
-                        <button
-                            type="button"
-                            onClick={() => onNavigateView && onNavigateView('catalogue')}
-                            style={{
-                                background: '#ec5224',
-                                border: 'none',
-                                color: '#ffffff',
-                                padding: '0.75rem 1.15rem',
-                                borderRadius: 12,
-                                fontSize: '0.86rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                boxShadow: '0 4px 12px rgba(236, 82, 36, 0.3)'
-                            }}
-                        >
-                            <Layers size={16} /> Catalogue
-                        </button>
+                <div className="sl-header-actions">
+                    {salesPerms?.canViewAllSales && onChangePipelineScope && (
+                        <div className="sl-scope-switch" role="group" aria-label="Pipeline scope">
+                            <button
+                                type="button"
+                                className={pipelineScope === 'team' ? 'active' : ''}
+                                onClick={() => onChangePipelineScope('team')}
+                            >
+                                All Team
+                            </button>
+                            <button
+                                type="button"
+                                className={pipelineScope === 'mine' ? 'active' : ''}
+                                onClick={() => onChangePipelineScope('mine')}
+                            >
+                                My Pipeline
+                            </button>
+                        </div>
                     )}
+                    <button type="button" className="sl-btn sl-btn-ghost" onClick={() => onNavigateView('pipeline')}>
+                        <Briefcase size={14} /> Pipeline Board
+                    </button>
+                    <button type="button" className="sl-btn sl-btn-primary" onClick={() => onNavigateView('leads')}>
+                        <Plus size={14} /> Leads Directory
+                    </button>
                 </div>
             </div>
 
-            {/* 2. Stat Cards Grid (Reference Image 2 & 3) */}
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '1rem'
-            }}>
-                {stats.map((s, idx) => (
-                    <div
-                        key={idx}
-                        style={{
-                            background: '#ffffff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 16,
-                            padding: '1.25rem',
-                            boxShadow: '0 2px 8px -2px rgba(15, 23, 42, 0.04)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'flex-start'
-                        }}
-                    >
-                        <div>
-                            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-                                {s.title}
-                            </span>
-                            <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', margin: '0.25rem 0' }}>
-                                {s.value}
-                            </div>
-                            <span style={{
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                background: '#ecfdf5',
-                                color: '#10b981',
-                                padding: '2px 8px',
-                                borderRadius: 6
-                            }}>
-                                {s.trend}
-                            </span>
-                        </div>
-
-                        <div style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 12,
-                            background: s.bg,
-                            color: s.color,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            {s.icon}
-                        </div>
+            {/* 5-Card Single-Row KPI Strip */}
+            <div className="sl-kpi-grid">
+                <div className="sl-kpi-card" onClick={() => onNavigateView('leads')}>
+                    <div className="sl-kpi-top">
+                        <span className="sl-kpi-label">Active Leads</span>
+                        <div className="sl-kpi-icon"><Users size={16} /></div>
                     </div>
-                ))}
+                    <div className="sl-kpi-value">{stats.activeLeads}</div>
+                    <div className="sl-kpi-sub">{leads.length} total in funnel</div>
+                </div>
+
+                <div className="sl-kpi-card" onClick={() => onNavigateView('pipeline')}>
+                    <div className="sl-kpi-top">
+                        <span className="sl-kpi-label">Open Pipeline</span>
+                        <div className="sl-kpi-icon orange"><TrendingUp size={16} /></div>
+                    </div>
+                    <div className="sl-kpi-value" title={formatKesFull(stats.openPipelineKes)}>
+                        {formatKesShort(stats.openPipelineKes)}
+                    </div>
+                    <div className="sl-kpi-sub">{stats.openDealsCount} active deals</div>
+                </div>
+
+                <div className="sl-kpi-card" onClick={() => onNavigateView('deals')}>
+                    <div className="sl-kpi-top">
+                        <span className="sl-kpi-label">Win Rate</span>
+                        <div className="sl-kpi-icon emerald"><Target size={16} /></div>
+                    </div>
+                    <div className="sl-kpi-value">{stats.winRate}%</div>
+                    <div className="sl-kpi-sub">{stats.wonCount} deals won</div>
+                </div>
+
+                <div className="sl-kpi-card" onClick={() => onNavigateView('sales_registry')}>
+                    <div className="sl-kpi-top">
+                        <span className="sl-kpi-label">Closed Won</span>
+                        <div className="sl-kpi-icon emerald"><CheckCircle2 size={16} /></div>
+                    </div>
+                    <div className="sl-kpi-value" title={formatKesFull(stats.closedWonKes)}>
+                        {formatKesShort(stats.closedWonKes)}
+                    </div>
+                    <div className="sl-kpi-sub">Confirmed deal value</div>
+                </div>
+
+                <div className="sl-kpi-card" onClick={() => onNavigateView('quotations')}>
+                    <div className="sl-kpi-top">
+                        <span className="sl-kpi-label">Quotes &amp; RFQs</span>
+                        <div className="sl-kpi-icon"><FileText size={16} /></div>
+                    </div>
+                    <div className="sl-kpi-value">{stats.pendingQuotes + stats.openRfqs}</div>
+                    <div className="sl-kpi-sub">{stats.pendingQuotes} quotes · {stats.openRfqs} RFQs</div>
+                </div>
             </div>
 
-            {/* 3. Visual Charts Grid (Reference Image 3) */}
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
-                gap: '1.25rem'
-            }}>
-                <div style={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 16,
-                    padding: '1.5rem',
-                    boxShadow: '0 2px 8px -2px rgba(15, 23, 42, 0.04)'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>Pipeline & Revenue Trajectory</h3>
-                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>6-month cumulative commercial progress</span>
-                        </div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16657a', background: '#f0fdfa', padding: '4px 8px', borderRadius: 6 }}>
-                            {new Date().getFullYear()} Trend
-                        </span>
-                    </div>
+            {/* Quick Commercial Workflows */}
+            <div className="sl-quick-strip">
+                <span style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748b' }}>
+                    Quick Workflows
+                </span>
+                <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('leads')}>
+                    Leads
+                </button>
+                <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('deals')}>
+                    Deals
+                </button>
+                <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('quotations')}>
+                    Quotations
+                </button>
+                <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('rfqs')}>
+                    <FileCheck size={13} /> RFQs
+                </button>
+                <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('activities')}>
+                    <Clock size={13} /> Follow-Ups
+                </button>
+                {canAccessCatalogue && (
+                    <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => onNavigateView('catalogue')}>
+                        <Layers size={13} /> Catalogue
+                    </button>
+                )}
+            </div>
 
-                    <div style={{ height: '240px' }}>
+            {/* Charts Row */}
+            <div className="sl-grid-charts">
+                <div className="sl-card">
+                    <div className="sl-card-head">
+                        <h3 className="sl-card-title">Pipeline Value by Stage (KES)</h3>
+                    </div>
+                    <div style={{ height: 240 }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={chartData}>
-                                <defs>
-                                    <linearGradient id="colorPipe" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#16657a" stopOpacity={0.4} />
-                                        <stop offset="95%" stopColor="#16657a" stopOpacity={0.0} />
-                                    </linearGradient>
-                                </defs>
+                            <AreaChart data={stats.funnelData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8' }} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8' }} tickFormatter={v => `${v / 1000}k`} />
-                                <Tooltip formatter={val => `KES ${Number(val).toLocaleString()}`} />
-                                <Area type="monotone" dataKey="pipeline" stroke="#16657a" strokeWidth={2.5} fillOpacity={1} fill="url(#colorPipe)" name="Quoted Pipeline" />
+                                <XAxis dataKey="stage" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                                <Tooltip formatter={(v) => formatKesFull(v)} />
+                                <Area type="monotone" dataKey="value" stroke="#06272e" strokeWidth={2.5} fill="rgba(6, 39, 46, 0.12)" />
                             </AreaChart>
                         </ResponsiveContainer>
                     </div>
                 </div>
 
-                <div style={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 16,
-                    padding: '1.5rem',
-                    boxShadow: '0 2px 8px -2px rgba(15, 23, 42, 0.04)'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>Deals by Sales Stage</h3>
-                            <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Current qualification & proposal distribution</span>
-                        </div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed', background: '#f5f3ff', padding: '4px 8px', borderRadius: 6 }}>
-                            Active Distribution
-                        </span>
+                <div className="sl-card">
+                    <div className="sl-card-head">
+                        <h3 className="sl-card-title">Deal Count by Stage</h3>
                     </div>
-
-                    <div style={{ height: '240px' }}>
+                    <div style={{ height: 240 }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={stageData}>
+                            <BarChart data={stats.funnelData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                <XAxis dataKey="stage" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8' }} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8' }} />
+                                <XAxis dataKey="stage" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                                 <Tooltip />
-                                <Bar dataKey="count" fill="#16657a" radius={[6, 6, 0, 0]} name="Deals Volume" />
+                                <Bar dataKey="count" fill="#e6511e" radius={[6, 6, 0, 0]} barSize={28} />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
+                </div>
+            </div>
+
+            {/* Actionable Bottom Row: Top Open Deals & Pending Follow-Ups */}
+            <div className="sl-grid-2">
+                <div className="sl-card">
+                    <div className="sl-card-head">
+                        <h3 className="sl-card-title">High-Value Active Deals</h3>
+                        <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => onNavigateView('deals')}>
+                            View All <ArrowRight size={12} />
+                        </button>
+                    </div>
+                    {stats.hotDeals.length === 0 ? (
+                        <div className="sl-empty">No open deals in this pipeline scope yet.</div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                            {stats.hotDeals.map((deal) => (
+                                <div key={deal.id} className="sl-row-item">
+                                    <div>
+                                        <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>
+                                            {deal.title || deal.name || `Deal #${deal.id}`}
+                                        </div>
+                                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                                            {deal.client_name || 'Prospect'} · Stage: <strong>{deal.stage || 'Open'}</strong>
+                                        </div>
+                                    </div>
+                                    <strong style={{ color: '#06272e', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                                        {formatKesFull(deal.value || deal.amount || 0)}
+                                    </strong>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <div className="sl-card">
+                    <div className="sl-card-head">
+                        <h3 className="sl-card-title">Pending Sales Follow-Ups</h3>
+                        <button type="button" className="sl-btn sl-btn-outline" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => onNavigateView('activities')}>
+                            View All <ArrowRight size={12} />
+                        </button>
+                    </div>
+                    {stats.pendingActivities.length === 0 ? (
+                        <div className="sl-empty">All sales follow-ups are up to date.</div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                            {stats.pendingActivities.map((act) => (
+                                <div key={act.id} className="sl-row-item">
+                                    <div>
+                                        <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>
+                                            {act.activity_type || 'Follow-Up'} — {act.client_name || act.lead_name || act.deal_name || 'Client'}
+                                        </div>
+                                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                                            {act.notes || 'Scheduled client touchpoint'}
+                                        </div>
+                                    </div>
+                                    <span style={{ fontSize: 12, fontWeight: 700, color: '#e6511e', whiteSpace: 'nowrap' }}>
+                                        {act.due_date || act.date || 'Today'}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
@@ -424,4 +369,3 @@ const SalesOverviewDashboard = ({
 };
 
 export default SalesOverviewDashboard;
-

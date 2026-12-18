@@ -3,6 +3,9 @@ import { ArrowRight, ArrowUpRight, Calendar, Instagram, Newspaper, X } from 'luc
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion as Motion, useReducedMotion } from 'framer-motion'
 import {
+    fetchInstagramPostsRemote,
+    fetchNewsUpdatesRemote,
+    getInstagramEmbedUrl,
     getInstagramPosts,
     getNewsUpdates,
     NEWS_SYNC_EVENT,
@@ -36,6 +39,14 @@ const UpdatesNews = ({ standalone = false }) => {
     const prefersReducedMotion = useReducedMotion()
 
     useEffect(() => {
+        let active = true
+        fetchNewsUpdatesRemote().then((list) => {
+            if (active) setUpdates(list.filter((item) => item.status === 'published'))
+        })
+        fetchInstagramPostsRemote().then((list) => {
+            if (active) setIgPosts(list)
+        })
+
         const refresh = () => {
             setUpdates(getNewsUpdates().filter((item) => item.status === 'published'))
             setIgPosts(getInstagramPosts())
@@ -43,6 +54,7 @@ const UpdatesNews = ({ standalone = false }) => {
         window.addEventListener(NEWS_SYNC_EVENT, refresh)
         window.addEventListener('storage', refresh)
         return () => {
+            active = false
             window.removeEventListener(NEWS_SYNC_EVENT, refresh)
             window.removeEventListener('storage', refresh)
         }
@@ -224,33 +236,53 @@ const UpdatesNews = ({ standalone = false }) => {
                     </div>
 
                     <div className="rss-ig-grid">
-                        {igPosts.slice(0, 4).map((post) => (
-                            <a
-                                key={post.id}
-                                href={post.postUrl || 'https://instagram.com/royal_softwares_ke'}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rss-ig-card"
-                                aria-label={`View Instagram post: ${post.tag}`}
-                            >
-                                <img
-                                    src={post.imageUrl || '/images/why-fahari/live-24-hours.jpg'}
-                                    alt={post.caption}
-                                    loading="lazy"
-                                    className="rss-ig-img"
-                                />
-                                <div className="rss-ig-overlay">
-                                    <div className="rss-ig-card-top">
-                                        <span className="rss-ig-tag">{post.tag}</span>
-                                        <Instagram size={16} aria-hidden="true" />
+                        {igPosts.slice(0, 4).map((post) => {
+                            const embedUrl = getInstagramEmbedUrl(post.postUrl)
+                            if (embedUrl) {
+                                return (
+                                    <div
+                                        key={post.id}
+                                        className="rss-ig-card"
+                                        style={{ padding: 0, overflow: 'hidden', background: '#ffffff', minHeight: 380 }}
+                                    >
+                                        <iframe
+                                            src={embedUrl}
+                                            title={post.tag || 'Royal Software Solutions Instagram Post'}
+                                            loading="lazy"
+                                            style={{ width: '100%', height: '100%', minHeight: 380, border: 'none' }}
+                                            allowTransparency="true"
+                                        />
                                     </div>
-                                    <div className="rss-ig-card-bottom">
-                                        <p className="rss-ig-caption">{post.caption}</p>
-                                        <span className="rss-ig-date">{post.date}</span>
+                                )
+                            }
+                            return (
+                                <a
+                                    key={post.id}
+                                    href={post.postUrl || 'https://instagram.com/royal_softwares_ke'}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rss-ig-card"
+                                    aria-label={`View Instagram post: ${post.tag}`}
+                                >
+                                    <img
+                                        src={post.imageUrl || '/images/why-fahari/live-24-hours.jpg'}
+                                        alt={post.caption}
+                                        loading="lazy"
+                                        className="rss-ig-img"
+                                    />
+                                    <div className="rss-ig-overlay">
+                                        <div className="rss-ig-card-top">
+                                            <span className="rss-ig-tag">{post.tag}</span>
+                                            <Instagram size={16} aria-hidden="true" />
+                                        </div>
+                                        <div className="rss-ig-card-bottom">
+                                            <p className="rss-ig-caption">{post.caption}</p>
+                                            <span className="rss-ig-date">{post.date}</span>
+                                        </div>
                                     </div>
-                                </div>
-                            </a>
-                        ))}
+                                </a>
+                            )
+                        })}
                     </div>
                 </Motion.div>
             </div>

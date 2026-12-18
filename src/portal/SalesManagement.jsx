@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../services/apiClient';
+import { getSalesPermissions, scopeSalesRecords } from './sales/salesPermissions';
+import './sales/salesRevamp.css';
 import GenerateQuotationModal from './document-studio/GenerateQuotationModal';
 import CreateQuotationModal from './document-studio/CreateQuotationModal';
 import ProductsServicesCatalogue from './ProductsServicesCatalogue';
@@ -57,6 +59,15 @@ const SalesManagement = () => {
     const [quotationRequests, setQuotationRequests] = useState([]);
     const [activities, setActivities] = useState([]);
     const [currentUser, setCurrentUser] = useState(() => apiClient.auth.getCurrentUser());
+    const [pipelineScope, setPipelineScope] = useState('team'); // 'team' | 'mine'
+
+    const salesPerms = useMemo(() => getSalesPermissions(currentUser), [currentUser]);
+    const scopedLeads = useMemo(() => scopeSalesRecords(leads, currentUser, salesPerms, pipelineScope), [leads, currentUser, salesPerms, pipelineScope]);
+    const scopedDeals = useMemo(() => scopeSalesRecords(deals, currentUser, salesPerms, pipelineScope), [deals, currentUser, salesPerms, pipelineScope]);
+    const scopedQuotations = useMemo(() => scopeSalesRecords(quotations, currentUser, salesPerms, pipelineScope), [quotations, currentUser, salesPerms, pipelineScope]);
+    const scopedRfqs = useMemo(() => scopeSalesRecords(quotationRequests, currentUser, salesPerms, pipelineScope), [quotationRequests, currentUser, salesPerms, pipelineScope]);
+    const scopedSales = useMemo(() => scopeSalesRecords(sales, currentUser, salesPerms, pipelineScope), [sales, currentUser, salesPerms, pipelineScope]);
+    const scopedActivities = useMemo(() => scopeSalesRecords(activities, currentUser, salesPerms, pipelineScope), [activities, currentUser, salesPerms, pipelineScope]);
 
     useEffect(() => {
         let isMounted = true;
@@ -230,12 +241,17 @@ const SalesManagement = () => {
                 }
             `}</style>
             {/* View Content */}
+            <div className="sl-shell">
             {view === 'dashboard' && (
                 <SalesOverviewDashboard 
-                    leads={leads} 
-                    deals={deals} 
-                    quotations={quotations} 
-                    rfqs={quotationRequests} 
+                    leads={scopedLeads} 
+                    deals={scopedDeals} 
+                    quotations={scopedQuotations} 
+                    rfqs={scopedRfqs} 
+                    activities={scopedActivities}
+                    salesPerms={salesPerms}
+                    pipelineScope={pipelineScope}
+                    onChangePipelineScope={setPipelineScope}
                     onNavigateView={(v) => setSearchParams({ view: v })} 
                 />
             )}
@@ -272,7 +288,7 @@ const SalesManagement = () => {
 
             {view === 'rfqs' && (
                 <RequestsForQuotationPage 
-                    rfqs={quotationRequests} 
+                    rfqs={scopedRfqs} 
                     clients={customers} 
                     products={products} 
                     onRefresh={loadData} 
@@ -282,7 +298,7 @@ const SalesManagement = () => {
 
             {view === 'quotations' && (
                 <QuotationsListPage 
-                    quotations={quotations} 
+                    quotations={scopedQuotations} 
                     clients={customers} 
                     products={products} 
                     onRefresh={loadData} 
@@ -292,9 +308,9 @@ const SalesManagement = () => {
 
             {view === 'activities' && (
                 <ActivitiesFollowupsPage 
-                    activities={activities} 
+                    activities={scopedActivities} 
                     clients={customers} 
-                    deals={deals} 
+                    deals={scopedDeals} 
                     onRefresh={loadData} 
                     loading={loading} 
                 />
@@ -306,10 +322,10 @@ const SalesManagement = () => {
 
             {view === 'sales_registry' && (
                 <SalesRegistryPage 
-                    sales={sales} 
+                    sales={scopedSales} 
                     clients={customers} 
                     products={products} 
-                    quotations={quotations}
+                    quotations={scopedQuotations}
                     onRefresh={loadData}
                     loading={loading}
                 />
@@ -317,7 +333,7 @@ const SalesManagement = () => {
 
             {view === 'leads' && (
                 <LeadsDirectoryPage 
-                    leads={leads} 
+                    leads={scopedLeads} 
                     onRefresh={loadData} 
                     loading={loading}
                 />
@@ -325,7 +341,7 @@ const SalesManagement = () => {
 
             {view === 'pipeline' && (
                 <PipelineBoardPage 
-                    deals={deals} 
+                    deals={scopedDeals} 
                     clients={customers}
                     onRefresh={loadData}
                     onNavigateToQuote={(deal) => setSearchParams({ view: 'quotations', dealId: deal?.id })}
@@ -336,7 +352,7 @@ const SalesManagement = () => {
 
             {view === 'deals' && (
                 <DealsManagementPage 
-                    deals={deals} 
+                    deals={scopedDeals} 
                     clients={customers} 
                     onRefresh={loadData}
                     onNavigateToQuote={(deal) => setSearchParams({ view: 'quotations', dealId: deal?.id })}
@@ -348,6 +364,7 @@ const SalesManagement = () => {
             {view === 'reports' && <SalesReportsSection />}
 
             {view === 'documents' && <SalesDocumentsSection />}
+            </div>
         </div>
     );
 };

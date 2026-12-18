@@ -1,0 +1,535 @@
+/* Sales Management Unified Revamp — Dark Teal (#06272e / #052228) + Burnt Orange (#e6511e) */
+
+.sl-shell {
+    font-family: 'Inter', 'Outfit', system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+}
+
+.sl-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Dark-Teal Command Header */
+.sl-header {
+    background: linear-gradient(135deg, #06272e 0%, #08333d 62%, #052228 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 22px 26px;
+    color: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    flex-wrap: wrap;
+    position: relative;
+    overflow: hidden;
+}
+
+.sl-header::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 86% 18%, rgba(230, 81, 30, 0.17), transparent 46%);
+    pointer-events: none;
+}
+
+.sl-header-left,
+.sl-header-actions {
+    position: relative;
+    z-index: 1;
+}
+
+.sl-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.sl-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.sl-pill-orange {
+    background: rgba(230, 81, 30, 0.2);
+    color: #ff9c7a;
+    border: 1px solid rgba(230, 81, 30, 0.36);
+}
+
+.sl-pill-emerald {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.32);
+}
+
+.sl-title {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+
+.sl-subtitle {
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    color: rgba(226, 232, 240, 0.8);
+    max-width: 620px;
+}
+
+.sl-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Scope Switcher (Managers/Admins) */
+.sl-scope-switch {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 3px;
+    border-radius: 10px;
+    gap: 3px;
+}
+
+.sl-scope-switch button {
+    border: none;
+    background: transparent;
+    color: rgba(226, 232, 240, 0.8);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sl-scope-switch button.active {
+    background: #ffffff;
+    color: #06272e;
+}
+
+/* Buttons */
+.sl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+}
+
+.sl-btn-primary {
+    background: #e6511e;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(230, 81, 30, 0.28);
+}
+
+.sl-btn-primary:hover {
+    background: #d14415;
+    transform: translateY(-1px);
+}
+
+.sl-btn-ghost {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+}
+
+.sl-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.sl-btn-outline {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #06272e;
+}
+
+.sl-btn-outline:hover {
+    border-color: #06272e;
+    background: #f8fafc;
+}
+
+/* 5-Card Single-Row KPI Strip */
+.sl-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sl-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sl-kpi-card:hover {
+    border-color: rgba(6, 39, 46, 0.34);
+    transform: translateY(-1px);
+}
+
+.sl-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.sl-kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.sl-kpi-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #06272e;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sl-kpi-sub {
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.sl-kpi-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(6, 39, 46, 0.08);
+    color: #06272e;
+}
+
+.sl-kpi-icon.orange { background: rgba(230, 81, 30, 0.12); color: #e6511e; }
+.sl-kpi-icon.emerald { background: rgba(5, 150, 105, 0.12); color: #059669; }
+
+/* Quick Shortcuts Strip */
+.sl-quick-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    padding: 11px 14px;
+}
+
+/* Charts & Content Grids */
+.sl-grid-charts {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+}
+
+.sl-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.sl-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px 22px;
+}
+
+.sl-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.sl-card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #06272e;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sl-row-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.sl-row-item:hover {
+    border-color: rgba(6, 39, 46, 0.3);
+    background: #ffffff;
+}
+
+.sl-empty {
+    padding: 32px 16px;
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+/* Unified Dark-Teal Theme Polish for All 6+ Nested Sales Sub-Pages
+   (Leads, Pipeline Board, Deals, Quotations, RFQs, Sales Registry, Activities, Comms) */
+
+.sl-shell .portal-page-header,
+.sl-shell .list-page-header {
+    background: linear-gradient(135deg, #06272e 0%, #08333d 62%, #052228 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 16px !important;
+    padding: 22px 26px !important;
+    margin-bottom: 4px !important;
+    color: #ffffff !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.sl-shell .portal-page-header::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 86% 18%, rgba(230, 81, 30, 0.17), transparent 46%);
+    pointer-events: none;
+}
+
+.sl-shell .portal-page-header-left,
+.sl-shell .portal-page-header-actions {
+    position: relative;
+    z-index: 1;
+}
+
+.sl-shell .portal-page-header-left h2,
+.sl-shell .list-page-header h1,
+.sl-shell .list-page-header h2 {
+    color: #ffffff !important;
+    font-size: 1.45rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+}
+
+.sl-shell .portal-page-header-left p,
+.sl-shell .list-page-header p {
+    color: rgba(226, 232, 240, 0.82) !important;
+    font-size: 13.5px !important;
+    margin-top: 5px !important;
+}
+
+/* Primary & Secondary Header Buttons */
+.sl-shell .btn-primary-teal,
+.sl-shell .btn-primary,
+.sl-shell .portal-btn-primary {
+    background: #e6511e !important;
+    border: 1px solid #e6511e !important;
+    color: #ffffff !important;
+    border-radius: 10px !important;
+    padding: 9px 15px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 4px 14px rgba(230, 81, 30, 0.28) !important;
+}
+
+.sl-shell .btn-primary-teal:hover,
+.sl-shell .btn-primary:hover,
+.sl-shell .portal-btn-primary:hover {
+    background: #d14415 !important;
+    border-color: #d14415 !important;
+    transform: translateY(-1px);
+}
+
+.sl-shell .portal-page-header .btn-secondary-outline {
+    background: rgba(255, 255, 255, 0.09) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: #f8fafc !important;
+    border-radius: 10px !important;
+}
+
+.sl-shell .portal-page-header .btn-secondary-outline:hover {
+    background: rgba(255, 255, 255, 0.17) !important;
+    color: #ffffff !important;
+}
+
+/* Elevated KPI Ribbon Cards */
+.sl-shell .stat-summary-ribbon {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)) !important;
+    gap: 12px !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+}
+
+.sl-shell .stat-ribbon-item {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 15px 18px !important;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sl-shell .stat-ribbon-item:hover {
+    border-color: rgba(6, 39, 46, 0.34) !important;
+    transform: translateY(-1px);
+}
+
+.sl-shell .stat-ribbon-value {
+    color: #06272e !important;
+    font-size: 1.35rem !important;
+    font-weight: 800 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+.sl-shell .stat-ribbon-label {
+    color: #64748b !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+}
+
+/* Filter Bar & Active Filter Pills */
+.sl-shell .list-filter-bar {
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 12px 16px !important;
+}
+
+.sl-shell .filter-search-input {
+    border-color: #cbd5e1 !important;
+    border-radius: 10px !important;
+}
+
+.sl-shell .filter-search-input:focus {
+    border-color: #06272e !important;
+    box-shadow: 0 0 0 3px rgba(6, 39, 46, 0.08) !important;
+}
+
+.sl-shell .filter-pill-btn.active {
+    background: #06272e !important;
+    border-color: #06272e !important;
+    color: #ffffff !important;
+}
+
+.sl-shell .filter-pill-btn.active .filter-pill-count {
+    background: rgba(230, 81, 30, 0.28) !important;
+    color: #ffd1bf !important;
+}
+
+/* Clean Enterprise Tables */
+.sl-shell .clean-table-card {
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 10px rgba(6, 39, 46, 0.03) !important;
+}
+
+.sl-shell .clean-table thead th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.045em !important;
+    padding: 12px 16px !important;
+}
+
+.sl-shell .clean-table tbody td,
+.sl-shell table td {
+    font-variant-numeric: tabular-nums;
+    padding: 13px 16px !important;
+}
+
+.sl-shell .clean-table tbody tr:hover {
+    background: rgba(6, 39, 46, 0.025) !important;
+}
+
+/* Pipeline Kanban Board Cards */
+.sl-kanban-col {
+    min-width: 305px;
+    max-width: 330px;
+    flex: 1;
+    background: #f8fafc;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    border-top-width: 3px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+}
+
+.sl-kanban-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sl-kanban-card:hover {
+    border-color: rgba(6, 39, 46, 0.35);
+    box-shadow: 0 8px 20px rgba(6, 39, 46, 0.07);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 1180px) {
+    .sl-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1024px) {
+    .sl-grid-charts,
+    .sl-grid-2 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+    .sl-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+    .sl-kpi-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sl-btn,
+    .sl-kpi-card { transition: none !important; }
+}

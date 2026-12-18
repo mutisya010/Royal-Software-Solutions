@@ -2,9 +2,22 @@
 // Persists in localStorage with cross-tab/in-tab event sync, and is structured to plug
 // directly into a backend REST endpoint (e.g. /api/website/updates/) when available.
 
+import { apiClient } from './apiClient'
+
 const NEWS_STORAGE_KEY = 'rss_portal_news_updates_v1'
 const IG_STORAGE_KEY = 'rss_portal_instagram_posts_v1'
 export const NEWS_SYNC_EVENT = 'rss-news-store-updated'
+
+/**
+ * Extracts an official Instagram embed URL from any real Instagram post/Reel/TV URL.
+ * Example: https://www.instagram.com/p/ABC123xyz/ -> https://www.instagram.com/p/ABC123xyz/embed/captioned/
+ */
+export const getInstagramEmbedUrl = (postUrl) => {
+    if (!postUrl) return null
+    const match = String(postUrl).match(/instagram\.com\/(p|reel|tv)\/([A-Za-z0-9_-]+)/i)
+    if (!match) return null
+    return `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/embed/captioned/`
+}
 
 export const DEFAULT_NEWS_UPDATES = [
     {
@@ -183,4 +196,93 @@ export const saveInstagramPosts = (posts) => {
     localStorage.setItem(IG_STORAGE_KEY, JSON.stringify(posts))
     notifyStoreListeners()
     return posts
+}
+
+// ── Live Django Backend Sync (/api/v1/royalsoftwares/news/ & /instagram-posts/) ──
+
+export const fetchNewsUpdatesRemote = async () => {
+    try {
+        const data = await apiClient.get('/api/v1/royalsoftwares/news/')
+        const list = Array.isArray(data) ? data : (data?.results || [])
+        if (list.length > 0) {
+            saveNewsUpdates(list)
+            return list
+        }
+    } catch {
+        // Fallback cleanly to cached/default updates
+    }
+    return getNewsUpdates()
+}
+
+export const createNewsUpdateRemote = async (payload) => {
+    try {
+        await apiClient.post('/api/v1/royalsoftwares/news/', payload)
+        return await fetchNewsUpdatesRemote()
+    } catch {
+        return createNewsUpdate(payload)
+    }
+}
+
+export const updateNewsItemRemote = async (id, payload) => {
+    try {
+        if (typeof id === 'number' || /^\d+$/.test(String(id))) {
+            await apiClient.patch(`/api/v1/royalsoftwares/news/${id}/`, payload)
+            return await fetchNewsUpdatesRemote()
+        }
+    } catch {
+        // Fallback to local store
+    }
+    return updateNewsItem(id, payload)
+}
+
+export const deleteNewsItemRemote = async (id) => {
+    try {
+        if (typeof id === 'number' || /^\d+$/.test(String(id))) {
+            await apiClient.delete(`/api/v1/royalsoftwares/news/${id}/`)
+            return await fetchNewsUpdatesRemote()
+        }
+    } catch {
+        // Fallback to local store
+    }
+    return deleteNewsItem(id)
+}
+
+export const fetchInstagramPostsRemote = async () => {
+    try {
+        const data = await apiClient.get('/api/v1/royalsoftwares/instagram-posts/')
+        const list = Array.isArray(data) ? data : (data?.results || [])
+        if (list.length > 0) {
+            saveInstagramPosts(list)
+            return list
+        }
+    } catch {
+        // Fallback cleanly to cached/default Instagram posts
+    }
+    return getInstagramPosts()
+}
+
+export const syncInstagramPostsRemote = async (posts) => {
+    saveInstagramPosts(posts)
+    try {
+        for (let i = 0; i < posts.length; i += 1) {
+            const post = posts[i]
+            const payload = {
+                postUrl: post.postUrl || 'https://instagram.com/royal_softwares_ke',
+                caption: post.caption || '',
+                tag: post.tag || 'Instagram',
+                date: post.date || 'Recently',
+                imageUrl: post.imageUrl || '/images/why-fahari/live-24-hours.jpg',
+                display_order: i,
+                is_active: true,
+            }
+            if (typeof post.id === 'number' || /^\d+$/.test(String(post.id))) {
+                await apiClient.patch(`/api/v1/royalsoftwares/instagram-posts/${post.id}/`, payload)
+            } else {
+                await apiClient.post('/api/v1/royalsoftwares/instagram-posts/', payload)
+            }
+        }
+        return await fetchInstagramPostsRemote()
+    } catch {
+        return posts
+    }
 }

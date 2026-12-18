@@ -36,8 +36,7 @@ const PipelineBoardPage = ({
     clients = [],
     onRefresh,
     onNavigateToQuote,
-    onSwitchToTableView,
-    loading = false
+    onSwitchToTableView
 }) => {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [updatingStageId, setUpdatingStageId] = useState(null);
@@ -64,7 +63,6 @@ const PipelineBoardPage = ({
 
     // Calculate metrics for Stat Summary Ribbon
     const ribbonStats = useMemo(() => {
-        const total = deals.length;
         const activeDeals = deals.filter(d => d.stage !== 'WON' && d.stage !== 'LOST');
         const wonDeals = deals.filter(d => d.stage === 'WON');
         const lostDeals = deals.filter(d => d.stage === 'LOST');
@@ -187,17 +185,8 @@ const PipelineBoardPage = ({
                     return (
                         <div
                             key={stageItem.id}
-                            style={{
-                                minWidth: '310px',
-                                maxWidth: '330px',
-                                flex: 1,
-                                background: '#f8fafc',
-                                padding: '14px',
-                                borderRadius: '14px',
-                                border: '1px solid #e2e8f0',
-                                display: 'flex',
-                                flexDirection: 'column'
-                            }}
+                            className="sl-kanban-col"
+                            style={{ borderTopColor: stageItem.color }}
                         >
                             {/* Column Header */}
                             <div style={{
@@ -210,18 +199,17 @@ const PipelineBoardPage = ({
                             }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <div style={{ width: '9px', height: '9px', borderRadius: '50%', background: stageItem.color }} />
-                                    <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', color: '#1e293b' }}>
+                                    <h4 style={{ margin: 0, fontSize: '12.5px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em', color: '#06272e' }}>
                                         {stageItem.label}
                                     </h4>
                                 </div>
                                 <span style={{
-                                    background: '#ffffff',
-                                    color: '#475569',
+                                    background: '#06272e',
+                                    color: '#ffffff',
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     padding: '2px 8px',
-                                    borderRadius: '10px',
-                                    border: '1px solid #e2e8f0'
+                                    borderRadius: '999px'
                                 }}>
                                     {stageDeals.length}
                                 </span>
@@ -230,14 +218,15 @@ const PipelineBoardPage = ({
                             {/* Volume Subtotal */}
                             <div style={{
                                 fontSize: '12px',
-                                color: '#0f766e',
+                                color: '#06272e',
                                 fontWeight: 700,
+                                fontVariantNumeric: 'tabular-nums',
                                 marginBottom: '14px',
                                 display: 'flex',
                                 justifyContent: 'space-between'
                             }}>
-                                <span style={{ color: '#64748b', fontWeight: 500 }}>Stage Volume:</span>
-                                <span>KES {stageTotalVal.toLocaleString()}</span>
+                                <span style={{ color: '#64748b', fontWeight: 600 }}>Stage Value</span>
+                                <span>KES {stageTotalVal.toLocaleString('en-KE')}</span>
                             </div>
 
                             {/* Column Cards Container */}

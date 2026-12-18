@@ -108,8 +108,8 @@ const FinanceAccounting = () => {
 
     const meta = VIEW_META[view];
     const invStatusPie = summary ? [
-        { name: 'Paid', value: summary.invoice_counts?.paid || 0, color: '#10b981' },
-        { name: 'Open', value: summary.invoice_counts?.open || 0, color: '#4f46e5' },
+        { name: 'Paid', value: summary.invoice_counts?.paid || 0, color: '#059669' },
+        { name: 'Open', value: summary.invoice_counts?.open || 0, color: '#06272e' },
         { name: 'Draft', value: summary.invoice_counts?.draft || 0, color: '#94a3b8' },
     ].filter(x => x.value > 0) : [];
 
@@ -117,18 +117,51 @@ const FinanceAccounting = () => {
         <div className="fin-wrap animations-fade-in">
             <style>{FINANCE_STYLES}</style>
 
-            <div className="fin-head">
-                <div>
-                    <h2>{meta.title}</h2>
-                    <p>{meta.desc}</p>
+            {view !== 'reconciliation' && (
+                <div className="fin-hero-head">
+                    <div className="fin-hero-left">
+                        <div className="fin-hero-badges">
+                            <span className="fin-hero-pill orange">
+                                <Landmark size={12} /> Finance &amp; Double-Entry Ledger
+                            </span>
+                            <span className="fin-hero-pill emerald">KES · KRA VAT Ready</span>
+                        </div>
+                        <h2>{meta.title}</h2>
+                        <p>{meta.desc}</p>
+                    </div>
+                    <div className="fin-hero-actions">
+                        <button
+                            className="fin-btn hero-ghost"
+                            onClick={() => setSearchParams({ view: 'reconciliation' })}
+                        >
+                            <RefreshCw size={14} /> Reconcile M-Pesa / Bank
+                        </button>
+                        {perms.canAddInvoice && view !== 'invoices' && (
+                            <button
+                                className="fin-btn indigo"
+                                onClick={() => setSearchParams({ view: 'invoices' })}
+                            >
+                                <Receipt size={14} /> Invoices
+                            </button>
+                        )}
+                        <button className="fin-btn hero-ghost" onClick={loadAllData} disabled={loading} title="Refresh live ledger data">
+                            <RefreshCw size={14} /> {loading ? 'Syncing…' : 'Refresh'}
+                        </button>
+                    </div>
                 </div>
-                <button className="fin-btn ghost sm" onClick={loadAllData} disabled={loading} title="Refresh live ledger data">
-                    <RefreshCw size={14} /> {loading ? 'Syncing…' : 'Refresh'}
-                </button>
-            </div>
+            )}
 
             {view === 'dashboard' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                    <div className="fin-quick-strip">
+                        <span className="fin-quick-strip-label">Quick Workflows</span>
+                        <button className="fin-btn ghost sm" onClick={() => setSearchParams({ view: 'invoices' })}>Invoices</button>
+                        <button className="fin-btn ghost sm" onClick={() => setSearchParams({ view: 'payments' })}>Payments Received</button>
+                        <button className="fin-btn ghost sm" onClick={() => setSearchParams({ view: 'expenses' })}>Expenses &amp; Bills</button>
+                        <button className="fin-btn ghost sm" onClick={() => setSearchParams({ view: 'reconciliation' })}>M-Pesa / Bank Reconciliation</button>
+                        <button className="fin-btn ghost sm" onClick={() => setSearchParams({ view: 'reports' })}>P&amp;L &amp; Trial Balance</button>
+                    </div>
+
                     <div className="fin-stats">
                         <StatCard
                             title="Cash & Bank Balance"
@@ -141,22 +174,22 @@ const FinanceAccounting = () => {
                             title="Accounts Receivable"
                             value={formatCurrency(summary?.accounts_receivable)}
                             sub={summary?.overdue_receivables > 0 ? `${formatCurrency(summary.overdue_receivables)} overdue` : 'Open client balances'}
-                            icon={<Clock size={18} color="#4f46e5" />}
-                            iconBg="#eef2ff"
+                            icon={<Clock size={18} color="#06272e" />}
+                            iconBg="rgba(6, 39, 46, 0.08)"
                         />
                         <StatCard
                             title="Invoiced Revenue"
                             value={formatCurrency(summary?.total_revenue)}
                             sub="Posted revenue ledgers (excl. VAT)"
-                            icon={<TrendingUp size={18} color="#0284c7" />}
-                            iconBg="#e0f2fe"
+                            icon={<TrendingUp size={18} color="#06272e" />}
+                            iconBg="rgba(6, 39, 46, 0.08)"
                         />
                         <StatCard
                             title="Approved Expenses"
                             value={formatCurrency(summary?.total_expenses)}
                             sub={summary?.pending_expenses_count ? `${summary.pending_expenses_count} pending approval` : 'Posted operating expenses'}
-                            icon={<Receipt size={18} color="#dc2626" />}
-                            iconBg="#fef2f2"
+                            icon={<Receipt size={18} color="#e6511e" />}
+                            iconBg="rgba(230, 81, 30, 0.12)"
                         />
                         <StatCard
                             title="Net Profit / (Loss)"
@@ -170,28 +203,28 @@ const FinanceAccounting = () => {
                     <div className="fin-charts">
                         <div className="fin-card">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                                <h3 style={{ margin: 0, fontSize: 15.5 }}>Monthly Revenue vs Expenses</h3>
+                                <h3 style={{ margin: 0, fontSize: 15.5, color: '#06272e' }}>Monthly Revenue vs Expenses</h3>
                                 <div style={{ display: 'flex', gap: 14, fontSize: 12, color: '#64748b' }}>
-                                    <span><strong style={{ color: '#4f46e5' }}>●</strong> Revenue</span>
-                                    <span><strong style={{ color: '#f43f5e' }}>●</strong> Expenses</span>
+                                    <span><strong style={{ color: '#06272e' }}>●</strong> Revenue</span>
+                                    <span><strong style={{ color: '#e6511e' }}>●</strong> Expenses</span>
                                 </div>
                             </div>
                             <div style={{ height: 270 }}>
                                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                                     <AreaChart data={summary?.monthly_series || []}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                                        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                                         <Tooltip formatter={(v) => formatCurrency(v)} />
-                                        <Area type="monotone" dataKey="revenue" stroke="#4f46e5" strokeWidth={2.5} fill="#eef2ff" />
-                                        <Area type="monotone" dataKey="expenses" stroke="#f43f5e" strokeWidth={2.5} fill="#fef2f2" />
+                                        <Area type="monotone" dataKey="revenue" stroke="#06272e" strokeWidth={2.5} fill="rgba(6, 39, 46, 0.12)" />
+                                        <Area type="monotone" dataKey="expenses" stroke="#e6511e" strokeWidth={2.5} fill="rgba(230, 81, 30, 0.12)" />
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </div>
                         </div>
 
                         <div className="fin-card">
-                            <h3 style={{ margin: '0 0 14px', fontSize: 15.5 }}>Invoice Lifecycle Breakdown</h3>
+                            <h3 style={{ margin: '0 0 14px', fontSize: 15.5, color: '#06272e' }}>Invoice Lifecycle Breakdown</h3>
                             <div style={{ height: 270 }}>
                                 {invStatusPie.length === 0 ? (
                                     <div className="fin-empty" style={{ paddingTop: 90 }}>No invoices issued yet.</div>
@@ -246,7 +279,7 @@ const FinanceAccounting = () => {
                                             <XAxis type="number" hide />
                                             <YAxis dataKey="name" type="category" width={140} axisLine={false} tickLine={false} tick={{ fill: '#475569', fontSize: 12 }} />
                                             <Tooltip formatter={(v) => formatCurrency(v)} />
-                                            <Bar dataKey="value" fill="#4f46e5" radius={[0, 4, 4, 0]} barSize={16} />
+                                            <Bar dataKey="value" fill="#06272e" radius={[0, 6, 6, 0]} barSize={16} />
                                         </BarChart>
                                     </ResponsiveContainer>
                                 )}

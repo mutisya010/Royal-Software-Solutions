@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
     CheckCircle2,
     ExternalLink,
@@ -14,12 +14,14 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
-    createNewsUpdate,
-    deleteNewsItem,
+    createNewsUpdateRemote,
+    deleteNewsItemRemote,
+    fetchInstagramPostsRemote,
+    fetchNewsUpdatesRemote,
     getInstagramPosts,
     getNewsUpdates,
-    saveInstagramPosts,
-    updateNewsItem,
+    syncInstagramPostsRemote,
+    updateNewsItemRemote,
 } from '../services/newsStore'
 
 const CATEGORIES = ['Product Release', 'Milestone', 'Company News', 'Deployment']
@@ -55,6 +57,19 @@ const NewsUpdatesManager = () => {
     const [form, setForm] = useState(EMPTY_FORM)
     const [toast, setToast] = useState('')
 
+    useEffect(() => {
+        let active = true
+        fetchNewsUpdatesRemote().then((list) => {
+            if (active) setUpdates(list)
+        })
+        fetchInstagramPostsRemote().then((list) => {
+            if (active) setIgPosts(list)
+        })
+        return () => {
+            active = false
+        }
+    }, [])
+
     const showToast = (msg) => {
         setToast(msg)
         setTimeout(() => setToast(''), 2800)
@@ -83,34 +98,39 @@ const NewsUpdatesManager = () => {
         setShowModal(true)
     }
 
-    const handleSaveUpdate = (e) => {
+    const handleSaveUpdate = async (e) => {
         e.preventDefault()
         if (!form.title.trim() || !form.summary.trim()) return
 
         if (editingId) {
-            setUpdates(updateNewsItem(editingId, form))
-            showToast('Update saved and synced to website.')
+            const next = await updateNewsItemRemote(editingId, form)
+            setUpdates(next)
+            showToast('Update saved and synced to backend & website.')
         } else {
-            setUpdates(createNewsUpdate(form))
-            showToast('New update published to website.')
+            const next = await createNewsUpdateRemote(form)
+            setUpdates(next)
+            showToast('New update published to backend & website.')
         }
         setShowModal(false)
     }
 
-    const handleTogglePublish = (item) => {
+    const handleTogglePublish = async (item) => {
         const nextStatus = item.status === 'published' ? 'draft' : 'published'
-        setUpdates(updateNewsItem(item.id, { status: nextStatus }))
+        const next = await updateNewsItemRemote(item.id, { status: nextStatus })
+        setUpdates(next)
         showToast(nextStatus === 'published' ? 'Update is now live on website.' : 'Moved to drafts.')
     }
 
-    const handleToggleFeatured = (item) => {
-        setUpdates(updateNewsItem(item.id, { featured: !item.featured }))
+    const handleToggleFeatured = async (item) => {
+        const next = await updateNewsItemRemote(item.id, { featured: !item.featured })
+        setUpdates(next)
         showToast(item.featured ? 'Removed featured highlight.' : 'Marked as featured update.')
     }
 
-    const handleDelete = (id) => {
+    const handleDelete = async (id) => {
         if (!window.confirm('Delete this update permanently?')) return
-        setUpdates(deleteNewsItem(id))
+        const next = await deleteNewsItemRemote(id)
+        setUpdates(next)
         showToast('Update deleted.')
     }
 
@@ -118,9 +138,10 @@ const NewsUpdatesManager = () => {
         setIgPosts((prev) => prev.map((post) => (post.id === id ? { ...post, [field]: value } : post)))
     }
 
-    const handleSaveInstagram = () => {
-        saveInstagramPosts(igPosts)
-        showToast('Instagram showcase placeholders saved to website.')
+    const handleSaveInstagram = async () => {
+        const next = await syncInstagramPostsRemote(igPosts)
+        setIgPosts(next)
+        showToast('Instagram embeds synced to backend & public website.')
     }
 
     const publishedCount = updates.filter((u) => u.status === 'published').length
