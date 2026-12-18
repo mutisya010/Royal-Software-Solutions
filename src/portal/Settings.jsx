@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, Navigate, Link } from 'react-router-dom';
 import { apiClient } from '../services/apiClient';
 import { hasPermission, isAdminUser } from './navigationConfig';
+import AuditTrailView from './audit/AuditTrailView';
+import { recordAuditEvent } from './audit/auditStore';
+import BackupRecoveryView from './backup/BackupRecoveryView';
+import IntegrationsApiView from './integrations/IntegrationsApiView';
+import GeneralConfigView from './settings/GeneralConfigView';
+import EmailSmtpView from './settings/EmailSmtpView';
 import {
     Settings, Building, Users, Shield, Mail, CreditCard,
     Database, Activity, Lock, Globe, Bell, Save,
@@ -9,13 +15,6 @@ import {
     AlertTriangle, FileText, ChevronRight, Check, X,
     Monitor, Server, Mailbox, Send
 } from 'lucide-react';
-
-const systemLogs = [
-    { id: 1, user: "Admin (Jane)", action: "Enabled 2FA globally", module: "Security", time: "10 mins ago" },
-    { id: 2, user: "System", action: "Automatic Backup completed", module: "Database", time: "1 hour ago" },
-    { id: 3, user: "Finance (Bob)", action: "Updated Tax rates", module: "Settings", time: "3 hours ago" },
-    { id: 4, user: "Admin (Jane)", action: "Modified 'Client' role permissions", module: "RBAC", time: "Yesterday" }
-];
 
 // Section metadata – navigation lives in the secondary sidebar, so the page only renders the active section
 const SETTINGS_SECTIONS = {
@@ -82,13 +81,33 @@ const SettingsPage = () => {
     const handleSaveCompanyInfo = async (updatedData) => {
         setLoading(true);
         try {
+            const prev = companyInfo || {};
             const data = await apiClient.put('/api/v1/company/', updatedData);
             setCompanyInfo(data);
             setError(null);
-            alert("Settings updated successfully!");
+            const changes = {};
+            Object.keys(updatedData || {}).forEach((k) => {
+                if (prev[k] !== updatedData[k]) {
+                    changes[k] = { before: prev[k] ?? '—', after: updatedData[k] ?? '—' };
+                }
+            });
+            recordAuditEvent({
+                action: 'CONFIG_CHANGE',
+                module: 'Settings',
+                severity: 'warning',
+                company_id: data?.id || prev?.id || 1,
+                company_name: data?.name || updatedData?.name || prev?.name || 'Royal Software Solutions Ltd',
+                entity_type: 'CompanySettings',
+                entity_id: `COMP-${data?.id || 1}`,
+                entity_label: data?.name || updatedData?.name || 'Company Profile',
+                summary: `Updated company profile and regional settings for ${data?.name || updatedData?.name || 'organization'}.`,
+                changes
+            });
+            return data;
         } catch (err) {
             console.error("Failed to update company info:", err);
             setError(err.message || "Failed to update company details.");
+            throw err;
         } finally {
             setLoading(false);
         }
@@ -106,36 +125,34 @@ const SettingsPage = () => {
                 }
             `}</style>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
-                <div>
-                    <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700, color: '#0f172a' }}>{section.title}</h2>
-                    <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '13.5px' }}>{section.desc}</p>
+            {activeTab === 'security' && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
+                    <div>
+                        <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700, color: '#0f172a' }}>{section.title}</h2>
+                        <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '13.5px' }}>{section.desc}</p>
+                    </div>
                 </div>
-                {activeTab === 'general' && (
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, border: `1px solid ${maintenanceMode ? '#fecaca' : '#e2e8f0'}`, background: maintenanceMode ? '#fef2f2' : '#fff', cursor: 'pointer' }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: maintenanceMode ? '#ef4444' : '#475569' }}>Maintenance Mode</span>
-                        <span
-                            onClick={() => setMaintenanceMode(!maintenanceMode)}
-                            style={{ width: 34, height: 18, borderRadius: 9, background: maintenanceMode ? '#ef4444' : '#e2e8f0', position: 'relative', transition: 'all 0.2s' }}
-                        >
-                            <span style={{ width: 12, height: 12, background: 'white', borderRadius: '50%', position: 'absolute', top: 3, left: maintenanceMode ? 19 : 3, transition: 'all 0.2s' }} />
-                        </span>
-                    </label>
-                )}
-            </div>
+            )}
 
             <div className="settings-content">
-                {loading && <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Syncing settings...</div>}
-                {error && <div style={{ padding: '12px', background: '#fef2f2', color: '#ef4444', borderRadius: '8px', marginBottom: '15px' }}>{error}</div>}
+                {loading && activeTab === 'security' && <div style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Syncing settings...</div>}
+                {error && activeTab === 'security' && <div style={{ padding: '12px', background: '#fef2f2', color: '#ef4444', borderRadius: '8px', marginBottom: '15px' }}>{error}</div>}
 
-                {activeTab === 'general' && companyInfo && (
-                    <GeneralSettings companyInfo={companyInfo} onSave={handleSaveCompanyInfo} />
+                {activeTab === 'general' && (
+                    <GeneralConfigView
+                        key={companyInfo?.id || 'default'}
+                        companyInfo={companyInfo}
+                        onSave={handleSaveCompanyInfo}
+                        maintenanceMode={maintenanceMode}
+                        onToggleMaintenance={() => setMaintenanceMode((m) => !m)}
+                        saving={loading}
+                    />
                 )}
                 {activeTab === 'security' && <SecuritySettings />}
-                {activeTab === 'email' && <EmailSettings />}
-                {activeTab === 'integrations' && <IntegrationsSettings />}
-                {activeTab === 'backup' && <BackupSettings />}
-                {activeTab === 'logs' && <LogsSettings />}
+                {activeTab === 'email' && <EmailSmtpView companyInfo={companyInfo} />}
+                {activeTab === 'integrations' && <IntegrationsApiView companyInfo={companyInfo} />}
+                {activeTab === 'backup' && <BackupRecoveryView companyInfo={companyInfo} />}
+                {activeTab === 'logs' && <AuditTrailView companyInfo={companyInfo} />}
 
                 {activeTab === 'security' && (
                     <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 13, color: '#475569', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -712,104 +729,6 @@ const EmailSettings = () => {
     );
 };
 
-
-const IntegrationsSettings = () => (
-    <div className="animations-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-        <div className="portal-content-card" style={{ padding: '30px' }}>
-            <h3 style={{ margin: '0 0 25px 0' }}>Payment Gateways</h3>
-            <div className="settings-form-grid integration-grid">
-                <div style={{ padding: '20px', borderRadius: '15px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <CreditCard size={20} color="#6366f1" />
-                        </div>
-                        <div>
-                            <div style={{ fontSize: '14px', fontWeight: 700 }}>Stripe Payments</div>
-                            <div style={{ fontSize: '11px', color: '#10b981', fontWeight: 700 }}>CONNECTED</div>
-                        </div>
-                    </div>
-                    <Settings size={16} color="#64748b" style={{ cursor: 'pointer' }} />
-                </div>
-                <div style={{ padding: '20px', borderRadius: '15px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Globe size={20} color="#0070ba" />
-                        </div>
-                        <div>
-                            <div style={{ fontSize: '14px', fontWeight: 700 }}>PayPal Checkout</div>
-                            <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700 }}>NOT CONNECTED</div>
-                        </div>
-                    </div>
-                    <Plus size={16} color="#6366f1" style={{ cursor: 'pointer' }} />
-                </div>
-            </div>
-        </div>
-
-        <div className="portal-content-card" style={{ padding: '30px' }}>
-            <h3 style={{ margin: '0 0 25px 0' }}>External Integrations</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                <IntegrationRow name="Slack Notifications" desc="Post portal alerts to #dev-updates Slack channel." status="Active" />
-                <IntegrationRow name="Google Calendar" desc="Sync project milestones with staff calendars." status="Inactive" />
-                <IntegrationRow name="QuickBooks Online" desc="Automatic sync of invoices and expenses." status="Active" />
-            </div>
-        </div>
-    </div>
-);
-
-const BackupSettings = () => (
-    <div className="animations-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-        <div className="portal-content-card" style={{ padding: '30px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                <h3 style={{ margin: 0 }}>System Backups</h3>
-                <button className="btn-primary btn-sm"><RefreshCw size={14} style={{ marginRight: '8px' }} /> Backup Now</button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <ToggleItem label="Automated Backups" desc="Schedule daily database backups to cloud storage." active />
-                <SelectField label="Backup Frequency" options={["Every 6 Hours", "Daily (Midnight)", "Weekly (Sunday)"]} />
-                <div style={{ padding: '15px', borderRadius: '12px', border: '1px solid #f1f5f9' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 700 }}><Database size={14} /> Last Backup: backup_2026_03_09.sql</span>
-                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>145MB • Success</span>
-                    </div>
-                    <button className="btn-text" style={{ fontSize: '12px', padding: 0 }}><Download size={14} /> Download</button>
-                </div>
-            </div>
-        </div>
-
-        <div className="portal-content-card" style={{ padding: '30px' }}>
-            <h3 style={{ margin: '0 0 20px 0' }}>Bulk Data Export</h3>
-            <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '20px' }}>Export all system records in various formats for offline processing.</p>
-            <div style={{ display: 'flex', gap: '15px' }}>
-                <ExportBtn format="Excel" />
-                <ExportBtn format="CSV" />
-                <ExportBtn format="PDF Report" />
-            </div>
-        </div>
-    </div>
-);
-
-const LogsSettings = () => (
-    <div className="portal-content-card animations-fade-in" style={{ padding: '25px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h3 style={{ margin: 0 }}>System Audit Logs</h3>
-            <div style={{ display: 'flex', gap: '10px' }}>
-                <button className="btn-outline btn-sm">Filter</button>
-                <button className="btn-outline btn-sm">Clear Logs</button>
-            </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            {systemLogs.map(log => (
-                <div key={log.id} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 120px 100px', gap: '15px', padding: '15px', borderBottom: '1px solid #f1f5f9' }} className="hover-bg-light audit-log-row">
-                    <span style={{ fontSize: '13px', fontWeight: 700 }}>{log.user}</span>
-                    <span style={{ fontSize: '13px' }}>{log.action}</span>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#6366f1' }}>{log.module.toUpperCase()}</span>
-                    <span style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'right' }} className="audit-log-time">{log.time}</span>
-                </div>
-            ))}
-        </div>
-        <button className="btn-text" style={{ width: '100%', marginTop: '15px', color: '#6366f1', fontWeight: 700 }}>Load Older Logs</button>
-    </div>
-);
 
 // --- Generic UI Components ---
 

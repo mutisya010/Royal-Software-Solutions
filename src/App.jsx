@@ -30,6 +30,7 @@ import UsersRoles from './portal/UsersRoles'
 import DocumentStudio from './portal/document-studio/DocumentStudio'
 import PlannerHub from './portal/planner/PlannerHub'
 import NewsUpdatesManager from './portal/NewsUpdatesManager'
+import AuditTrailView from './portal/audit/AuditTrailView'
 import ModuleRouteGuard from './portal/shared/ModuleRouteGuard'
 
 // Client Portal
@@ -96,6 +97,7 @@ function AppContent() {
           <Route path="document-studio" element={<ModuleRouteGuard moduleId="document-studio"><DocumentStudio /></ModuleRouteGuard>} />
           <Route path="planner" element={<ModuleRouteGuard moduleId="planner"><PlannerHub /></ModuleRouteGuard>} />
           <Route path="news-updates" element={<NewsUpdatesManager />} />
+          <Route path="audit-trail" element={<AuditTrailView />} />
         </Route>
 
         {/* Client Portal Routes */}

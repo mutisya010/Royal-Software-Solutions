@@ -17,12 +17,14 @@ import {
     JournalsAndGLSection,
     FinancialReportsSection,
 } from './finance/LedgerReportsSections';
+import ReconciliationSection from './finance/ReconciliationSection';
 
 const VIEW_META = {
     dashboard: { title: 'Finance & Accounting Overview', desc: 'Live double-entry ledger KPIs, cash position and receivables.' },
     invoices: { title: 'Customer Invoices', desc: 'Draft, issue and manage client billing backed by Accounts Receivable.' },
     payments: { title: 'Payments Received', desc: 'Record client receipts against open invoices and post deposits.' },
     expenses: { title: 'Expenses & Bills', desc: 'Submit, approve and post supplier bills and operating expenses.' },
+    reconciliation: { title: 'M-Pesa & Bank Reconciliation', desc: 'Auto & manual statement reconciliation, frequent payee analysis, and transaction cost tracking.' },
     'chart-of-accounts': { title: 'Chart of Accounts', desc: 'Manage ledgers across Assets, Liabilities, Equity, Revenue and Expenses.' },
     transactions: { title: 'Journals & General Ledger', desc: 'Double-entry journal register, manual adjustments and account statements.' },
     reports: { title: 'Financial Statements & Reports', desc: 'Trial Balance, Profit & Loss, Balance Sheet, VAT Return and AR Aging.' },
@@ -285,6 +287,16 @@ const FinanceAccounting = () => {
                     suppliers={suppliers}
                     ledgers={ledgers}
                     perms={perms}
+                    showToast={showToast}
+                    onReload={loadAllData}
+                />
+            )}
+
+            {view === 'reconciliation' && (
+                <ReconciliationSection
+                    payments={payments}
+                    expenses={expenses}
+                    ledgers={ledgers}
                     showToast={showToast}
                     onReload={loadAllData}
                 />

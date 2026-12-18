@@ -1,1225 +1,1360 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiClient } from '../services/apiClient';
 import {
-    Users, UserPlus, Building, Clock, Calendar, DollarSign,
-    ClipboardCheck, FileText, LayoutDashboard, History,
-    TrendingUp, Plus, Search, MoreVertical, CheckCircle,
-    AlertCircle, Briefcase, GraduationCap, MapPin, Phone, Mail,
-    Download, Filter, ChevronRight, PieChart as PieChartIcon, Edit, Trash2
+    Users,
+    UserPlus,
+    Building2,
+    Clock,
+    Calendar,
+    DollarSign,
+    TrendingUp,
+    FileText,
+    Search,
+    Download,
+    RefreshCw,
+    CheckCircle2,
+    XCircle,
+    Edit3,
+    Trash2,
+    Eye,
+    Lock,
+    ShieldCheck,
+    X,
+    Upload,
+    LayoutGrid,
+    List
 } from 'lucide-react';
 import {
-    AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-    BarChart, Bar, PieChart, Pie, Cell, Legend
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip
 } from 'recharts';
+import { apiClient } from '../services/apiClient';
+import {
+    getHrPermissions,
+    getEmployeeName,
+    getEmployeeDepartment,
+    scopeEmployeesForUser,
+    formatKes,
+    computePerStaffAttendance
+} from './hr/hrPermissions';
+import {
+    fetchEmployees,
+    saveEmployeeRecord,
+    removeEmployeeRecord,
+    fetchDepartments,
+    saveDepartmentRecord,
+    fetchAttendance,
+    clockInStaff,
+    clockOutStaff,
+    fetchLeaves,
+    submitLeaveRequest,
+    updateLeaveStatus,
+    fetchPayroll,
+    runMonthlyPayroll,
+    fetchPerformance,
+    addPerformanceReview,
+    fetchHrDocuments,
+    uploadHrDocument
+} from './hr/hrService';
+import './hr/hrStaff.css';
 
-// --- Dummy Data ---
-
-const hrStats = {
-    totalEmployees: 42,
-    activeEmployees: 38,
-    onLeave: 4,
-    newHiresMonth: 3,
-    totalDepartments: 6,
-    pendingLeaves: 5,
-    payrollProcessed: '95%',
-    avgAttendance: '92%'
+const VIEW_META = {
+    dashboard: { title: 'HR & Staff Command Center', desc: 'Live headcount, department structure, attendance, and statutory payroll metrics.' },
+    employees: { title: 'Staff Directory', desc: 'Manage employee profiles, roles, departments, and Kenyan statutory identifiers.' },
+    departments: { title: 'Departments & Units', desc: 'Organize teams, department leads, and annual KES departmental budgets.' },
+    attendance: { title: 'Attendance & Time Tracking', desc: 'Live staff clock-in/out logs and daily presence tracking (EAT).' },
+    leave: { title: 'Leave Management', desc: 'Submit leave requests and manage HR/manager approvals.' },
+    payroll: { title: 'Statutory Payroll (KES)', desc: 'Kenya PAYE, NSSF, SHA/SHIF, and Housing Levy calculation and monthly runs.' },
+    performance: { title: 'Performance Reviews', desc: 'Track quarterly staff appraisals, KPI ratings, and career progression.' },
+    documents: { title: 'HR Documents & Policies', desc: 'Central repository for contracts, HR handbooks, and statutory compliance filings.' },
+    reports: { title: 'HR Analytics & Exports', desc: 'Export workforce, attendance, and payroll summaries in CSV format.' }
 };
 
-const departmentDistribution = [
-    { name: 'Management', value: 4, color: '#6366f1' },
-    { name: 'Finance', value: 5, color: '#10b981' },
-    { name: 'Sales', value: 8, color: '#f59e0b' },
-    { name: 'Customer Support', value: 10, color: '#3b82f6' },
-    { name: 'Development', value: 12, color: '#8b5cf6' },
-    { name: 'Marketing', value: 3, color: '#f43f5e' },
-];
+const initialsOf = (name) =>
+    String(name || 'ST')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0].toUpperCase())
+        .join('');
 
-const monthlyAttendance = [
-    { month: 'Jan', rate: 94 },
-    { month: 'Feb', rate: 91 },
-    { month: 'Mar', rate: 95 },
-    { month: 'Apr', rate: 89 },
-    { month: 'May', rate: 93 },
-    { month: 'Jun', rate: 96 },
-];
-
-const employeeGrowth = [
-    { month: 'Jan', count: 32 },
-    { month: 'Feb', count: 34 },
-    { month: 'Mar', count: 35 },
-    { month: 'Apr', count: 38 },
-    { month: 'May', count: 40 },
-    { month: 'Jun', count: 42 },
-];
-
-const recentHRActivity = [
-    { id: 1, type: 'new_hire', detail: 'Sarah Jenkins joined Customer Support', time: '2 hours ago', status: 'completed' },
-    { id: 2, type: 'leave_request', detail: 'David Miller submitted Sick Leave request', time: '4 hours ago', status: 'pending' },
-    { id: 3, type: 'payroll', detail: 'June Payroll processed for Development team', time: '1 day ago', status: 'completed' },
-    { id: 4, type: 'promotion', detail: 'Michael Chen promoted to Senior Developer', time: '2 days ago', status: 'completed' },
-];
-
-const employeesData = [
-    { id: 'EMP-001', name: 'John Doe', role: 'Senior Developer', dept: 'Development', status: 'Active', email: 'john.doe@company.com', joinDate: '2023-01-15' },
-    { id: 'EMP-002', name: 'Jane Smith', role: 'HR Manager', dept: 'Management', status: 'Active', email: 'jane.smith@company.com', joinDate: '2022-05-10' },
-    { id: 'EMP-003', name: 'Robert Brown', role: 'Sales rep', dept: 'Sales', status: 'On Leave', email: 'robert.b@company.com', joinDate: '2023-08-22' },
-    { id: 'EMP-004', name: 'Emily Davis', role: 'Support Agent', dept: 'Customer Support', status: 'Active', email: 'emily.d@company.com', joinDate: '2024-02-01' },
-    { id: 'EMP-005', name: 'Michael Chen', role: 'Senior Developer', dept: 'Development', status: 'Active', email: 'michael.c@company.com', joinDate: '2021-11-30' },
-];
-
-const departmentsData = [
-    { id: 1, name: 'Management', head: 'Jane Smith', staff: 4, budget: '$120k' },
-    { id: 2, name: 'Finance', head: 'Alice Cooper', staff: 5, budget: '$85k' },
-    { id: 3, name: 'Sales', head: 'Bob Thompson', staff: 8, budget: '$150k' },
-    { id: 4, name: 'Development', head: 'Michael Chen', staff: 12, budget: '$300k' },
-];
-
-const attendanceData = [
-    { id: 1, name: 'John Doe', date: '2026-03-09', checkIn: '08:45 AM', checkOut: '05:30 PM', hours: '8.75h', status: 'Present' },
-    { id: 2, name: 'Jane Smith', date: '2026-03-09', checkIn: '09:00 AM', checkOut: '06:00 PM', hours: '9.00h', status: 'Present' },
-    { id: 3, name: 'Robert Brown', date: '2026-03-09', checkIn: '-', checkOut: '-', hours: '0h', status: 'On Leave' },
-    { id: 4, name: 'Emily Davis', date: '2026-03-09', checkIn: '09:15 AM', checkOut: '05:45 PM', hours: '8.50h', status: 'Late' },
-    { id: 5, name: 'Michael Chen', date: '2026-03-09', checkIn: '08:30 AM', checkOut: '05:00 PM', hours: '8.50h', status: 'Present' },
-];
+const EMPTY_EMP_FORM = {
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: '',
+    job_title: '',
+    department: 'Operations',
+    employment_type: 'Full-Time',
+    status: 'Active',
+    basic_salary: '',
+    kra_pin: '',
+    nssf_number: '',
+    sha_number: '',
+    date_joined: new Date().toISOString().slice(0, 10)
+};
 
 const HRStaff = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const urlView = searchParams.get('view');
-    const [view, setView] = useState(urlView || 'dashboard'); // dashboard, employees, departments, attendance, leave, payroll, performance
+    const activeView = VIEW_META[searchParams.get('view')] ? searchParams.get('view') : 'dashboard';
+    const currentUser = apiClient.auth.getCurrentUser();
+    const perms = useMemo(() => getHrPermissions(currentUser), [currentUser]);
+    const companyName = currentUser?.company_name || 'Royal Software Solutions Ltd';
 
-    useEffect(() => {
-        if (urlView && urlView !== view) {
-            setView(urlView);
-        }
-    }, [urlView]);
-    const [userRole, setUserRole] = useState('HR Manager'); // Admin, HR Manager, Staff
-    const [showAddEmployee, setShowAddEmployee] = useState(false);
-    const [employees, setEmployees] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
-    const [editEmployeeData, setEditEmployeeData] = useState(null);
+    const [rawEmployees, setRawEmployees] = useState([]);
+    const [empSource, setEmpSource] = useState('live');
+    const [departments, setDepartments] = useState([]);
+    const [attendance, setAttendance] = useState([]);
+    const [leaves, setLeaves] = useState([]);
+    const [payrollRows, setPayrollRows] = useState([]);
+    const [reviews, setReviews] = useState([]);
+    const [hrDocs, setHrDocs] = useState([]);
 
-    const loadEmployees = async () => {
+    const [loading, setLoading] = useState(true);
+    const [toast, setToast] = useState(null);
+
+    // Filters
+    const [search, setSearch] = useState('');
+    const [deptFilter, setDeptFilter] = useState('All');
+    const [statusFilter, setStatusFilter] = useState('All');
+    const [dirLayout, setDirLayout] = useState('table'); // 'table' | 'cards'
+
+    // Modals & Drawers
+    const [empModalOpen, setEmpModalOpen] = useState(false);
+    const [editingEmp, setEditingEmp] = useState(null);
+    const [empForm, setEmpForm] = useState(EMPTY_EMP_FORM);
+    const [savingEmp, setSavingEmp] = useState(false);
+    const [viewingEmp, setViewingEmp] = useState(null);
+
+    const [deptModalOpen, setDeptModalOpen] = useState(false);
+    const [deptForm, setDeptForm] = useState({ name: '', head: '', budget_kes: '' });
+
+    const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+    const [leaveForm, setLeaveForm] = useState({
+        leave_type: 'Annual Leave',
+        start_date: new Date().toISOString().slice(0, 10),
+        end_date: new Date().toISOString().slice(0, 10),
+        reason: ''
+    });
+
+    const [reviewModalOpen, setReviewModalOpen] = useState(false);
+    const [reviewForm, setReviewForm] = useState({ employee_name: '', period: 'Q4 2026', rating: '4.5', notes: '' });
+
+    const [docModalOpen, setDocModalOpen] = useState(false);
+    const [docForm, setDocForm] = useState({ title: '', category: 'Employment Contract', file: null });
+
+    const showToast = (message, type = 'success') => setToast({ message, type });
+
+    const loadAllHrData = useCallback(async () => {
         setLoading(true);
-        try {
-            const data = await apiClient.hr.listEmployees();
-            setEmployees(data);
-            setError(null);
-        } catch (err) {
-            console.error("Failed to load employees:", err);
-            setError("Failed to load employees from database.");
-        } finally {
-            setLoading(false);
-        }
-    };
+        const empRes = await fetchEmployees();
+        setRawEmployees(empRes.data);
+        setEmpSource(empRes.source);
 
-    useEffect(() => {
-        loadEmployees();
+        const [deptRes, attRes, lvRes, payRes, perfRes, docRes] = await Promise.all([
+            fetchDepartments(empRes.data),
+            fetchAttendance(),
+            fetchLeaves(),
+            fetchPayroll(empRes.data),
+            fetchPerformance(),
+            fetchHrDocuments()
+        ]);
+
+        setDepartments(deptRes.data);
+        setAttendance(attRes.data);
+        setLeaves(lvRes.data);
+        setPayrollRows(payRes.data);
+        setReviews(perfRes.data);
+        setHrDocs(docRes.data);
+        setLoading(false);
     }, []);
 
-    // Calculate dynamic stats
-    const totalCount = employees.length;
-    const activeCount = employees.filter(e => e.status === 'active' || e.status === 'Active' || !e.status).length;
-    const leaveCount = employees.filter(e => e.status === 'leave' || e.status === 'On Leave').length;
-    const dynamicHRStats = {
-        totalEmployees: totalCount || hrStats.totalEmployees,
-        activeEmployees: activeCount || hrStats.activeEmployees,
-        onLeave: leaveCount || hrStats.onLeave,
-        newHiresMonth: employees.filter(e => e.date_joining && e.date_joining.includes('2026')).length || hrStats.newHiresMonth,
-        totalDepartments: 6,
-        pendingLeaves: 5,
-        payrollProcessed: '95%',
-        avgAttendance: '92%'
-    };
-
-    // Calculate department distribution
-    const deptCounts = {};
-    employees.forEach(e => {
-        const dept = e.department || 'General';
-        deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-    });
-    const dynamicDeptDistribution = Object.keys(deptCounts).map((name, i) => ({
-        name,
-        value: deptCounts[name],
-        color: ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#f43f5e'][i % 6]
-    }));
-    const finalDeptDistribution = dynamicDeptDistribution.length > 0 ? dynamicDeptDistribution : departmentDistribution;
-
-    const handleCreateEmployee = async (employeeFormData) => {
-        setLoading(true);
-        try {
-            if (editEmployeeData) {
-                // Update mode
-                const empUpdatePayload = {
-                    first_name: employeeFormData.name.split(' ')[0] || '',
-                    last_name: employeeFormData.name.split(' ').slice(1).join(' ') || '',
-                    gender: employeeFormData.gender || 'Male',
-                    date_of_birth: employeeFormData.date_of_birth || null,
-                    national_id: employeeFormData.national_id || '',
-                    email: employeeFormData.email || '',
-                    cell_phone: employeeFormData.cell_phone || '',
-                    address: employeeFormData.address || '',
-                    designation: employeeFormData.designation || '',
-                    department: employeeFormData.department || '',
-                    employment_type: employeeFormData.employment_type || 'full_time',
-                    status: employeeFormData.status || 'active'
-                };
-                const updated = await apiClient.hr.updateEmployee(editEmployeeData.id, empUpdatePayload);
-                setEmployees(prev => prev.map(e => e.id === editEmployeeData.id ? updated : e));
-            } else {
-                // Generate username from full name
-                const username = employeeFormData.name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000);
-                
-                // Create User first
-                const userPayload = {
-                    username,
-                    email: employeeFormData.email,
-                    first_name: employeeFormData.name.split(' ')[0] || '',
-                    last_name: employeeFormData.name.split(' ').slice(1).join(' ') || '',
-                    password: 'TemporaryPass123!',
-                    link_to_hr: true
-                };
-                
-                const userResponse = await apiClient.post('/api/v1/accounts/users/', userPayload);
-                
-                // Fetch and find the newly created employee to update other details
-                const allEmployees = await apiClient.hr.listEmployees();
-                const createdEmp = allEmployees.find(emp => emp.user === userResponse.id);
-                
-                if (createdEmp) {
-                    const empUpdatePayload = {
-                        first_name: userPayload.first_name,
-                        last_name: userPayload.last_name,
-                        gender: employeeFormData.gender || 'Male',
-                        date_of_birth: employeeFormData.date_of_birth || null,
-                        national_id: employeeFormData.national_id || '',
-                        email: employeeFormData.email || '',
-                        cell_phone: employeeFormData.cell_phone || '',
-                        address: employeeFormData.address || '',
-                        designation: employeeFormData.designation || '',
-                        department: employeeFormData.department || '',
-                        employment_type: employeeFormData.employment_type || 'full_time',
-                        status: 'active'
-                    };
-                    const finalEmp = await apiClient.hr.updateEmployee(createdEmp.id, empUpdatePayload);
-                    setEmployees(prev => [...prev, finalEmp]);
-                } else {
-                    await loadEmployees();
-                }
-            }
-            setShowAddEmployee(false);
-            setEditEmployeeData(null);
-            setError(null);
-        } catch (err) {
-            console.error("Failed to save employee:", err);
-            setError(err.message || "Failed to save employee profile.");
-        } finally {
+    useEffect(() => {
+        let mounted = true;
+        fetchEmployees().then(async (empRes) => {
+            if (!mounted) return;
+            setRawEmployees(empRes.data);
+            setEmpSource(empRes.source);
+            const [deptRes, attRes, lvRes, payRes, perfRes, docRes] = await Promise.all([
+                fetchDepartments(empRes.data),
+                fetchAttendance(),
+                fetchLeaves(),
+                fetchPayroll(empRes.data),
+                fetchPerformance(),
+                fetchHrDocuments()
+            ]);
+            if (!mounted) return;
+            setDepartments(deptRes.data);
+            setAttendance(attRes.data);
+            setLeaves(lvRes.data);
+            setPayrollRows(payRes.data);
+            setReviews(perfRes.data);
+            setHrDocs(docRes.data);
             setLoading(false);
-        }
-    };
-
-    const handleDeleteEmployee = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this employee?")) return;
-        setLoading(true);
-        try {
-            await apiClient.hr.deleteEmployee(id);
-            setEmployees(prev => prev.filter(e => e.id !== id));
-            setError(null);
-        } catch (err) {
-            console.error("Failed to delete employee:", err);
-            setError("Failed to delete employee record.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleEditEmployeeClick = (emp) => {
-        setEditEmployeeData(emp);
-        setShowAddEmployee(true);
-    };
-
-    const handleAddNewClick = () => {
-        setEditEmployeeData(null);
-        setShowAddEmployee(true);
-    };
-
-    const renderDashboard = () => (
-        <div className="hr-dashboard animations-fade-in">
-            {/* Stats Grid */}
-            <div className="hr-stats-grid" style={{ gap: '20px', marginBottom: '25px' }}>
-                <HRStatCard title="Total Employees" value={dynamicHRStats.totalEmployees} trend="+3 this month" icon={<Users size={20} />} color="#6366f1" />
-                <HRStatCard title="On Leave" value={dynamicHRStats.onLeave} trend="2 pending approval" icon={<Calendar size={20} />} color="#f59e0b" />
-                <HRStatCard title="Attendance" value={dynamicHRStats.avgAttendance} trend="Stable" icon={<Clock size={20} />} color="#10b981" />
-                <HRStatCard title="Payroll Status" value={dynamicHRStats.payrollProcessed} trend="Calculated" icon={<DollarSign size={20} />} color="#6366f1" />
-            </div>
-
-            <div className="hr-charts-grid" style={{ gap: '25px', marginBottom: '25px' }}>
-                {/* Dept Distribution */}
-                <div className="portal-content-card" style={{ padding: '20px' }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem', fontWeight: 600 }}>Department Distribution</h3>
-                    <div style={{ height: '300px' }}>
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                            <PieChart>
-                                <Pie
-                                    data={departmentDistribution}
-                                    innerRadius={70}
-                                    outerRadius={90}
-                                    paddingAngle={5}
-                                    dataKey="value"
-                                    stroke="none"
-                                >
-                                    {departmentDistribution.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.color} />
-                                    ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                                <Legend verticalAlign="bottom" align="center" iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-
-                {/* Attendance Trends */}
-                <div className="portal-content-card" style={{ padding: '20px' }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem', fontWeight: 600 }}>Monthly Attendance (%)</h3>
-                    <div style={{ height: '300px' }}>
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                            <AreaChart data={monthlyAttendance}>
-                                <defs>
-                                    <linearGradient id="colorRate" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.1} />
-                                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <YAxis domain={[80, 100]} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                                <Area type="monotone" dataKey="rate" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorRate)" />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            </div>
-
-            <div className="hr-secondary-grid" style={{ gap: '25px' }}>
-                {/* Recent Activities */}
-                <div className="portal-content-card" style={{ padding: '20px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600 }}>HR Activity Feed</h3>
-                        <button style={{ background: 'none', border: 'none', color: '#6366f1', fontSize: '13px', cursor: 'pointer', fontWeight: 600 }}>View All</button>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                        {recentHRActivity.map((act) => (
-                            <div key={act.id} style={{ display: 'flex', gap: '12px', paddingBottom: '15px', borderBottom: '1px solid #f1f5f9' }}>
-                                <div style={{
-                                    width: '36px', height: '36px', borderRadius: '10px',
-                                    background: act.type === 'new_hire' ? '#ecfdf5' : act.type === 'leave_request' ? '#fffbeb' : '#eff6ff',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    color: act.type === 'new_hire' ? '#10b981' : act.type === 'leave_request' ? '#f59e0b' : '#3b82f6'
-                                }}>
-                                    {act.type === 'new_hire' && <UserPlus size={18} />}
-                                    {act.type === 'leave_request' && <Calendar size={18} />}
-                                    {act.type === 'payroll' && <DollarSign size={18} />}
-                                    {act.type === 'promotion' && <TrendingUp size={18} />}
-                                </div>
-                                <div style={{ flex: 1 }}>
-                                    <div style={{ fontSize: '14px', fontWeight: 600 }}>{act.detail}</div>
-                                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{act.time}</div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Growth Chart */}
-                <div className="portal-content-card" style={{ padding: '20px' }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem', fontWeight: 600 }}>Employee Growth</h3>
-                    <div style={{ height: '240px' }}>
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                            <BarChart data={employeeGrowth}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                                <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                                <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]} barSize={20} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-
-    return (
-        <div className="hr-main-container" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            <style>{`
-                .hr-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-                .hr-charts-grid { display: grid; grid-template-columns: 1.2fr 1.8fr; }
-                .hr-secondary-grid { display: grid; grid-template-columns: 1fr 1fr; }
-                .hr-reports-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-                .hr-leave-grid { display: grid; grid-template-columns: 2fr 1fr; }
-
-                @media (max-width: 1024px) {
-                    .hr-charts-grid, .hr-secondary-grid, .hr-leave-grid {
-                        grid-template-columns: 1fr;
-                    }
-                }
-
-                @media (max-width: 768px) {
-                    .hr-header-section {
-                        flex-direction: column;
-                        align-items: flex-start !important;
-                        gap: 15px;
-                    }
-                    .hr-sub-nav {
-                        position: fixed;
-                        bottom: 0;
-                        left: 0;
-                        right: 0;
-                        width: 100% !important;
-                        background: rgba(255, 255, 255, 0.95) !important;
-                        backdrop-filter: blur(10px);
-                        padding: 12px 10px !important;
-                        box-shadow: 0 -8px 25px rgba(0,0,0,0.1) !important;
-                        z-index: 1000;
-                        border-radius: 20px 20px 0 0 !important;
-                        display: flex !important;
-                        justify-content: flex-start !important;
-                        gap: 5px !important;
-                        overflow-x: auto;
-                        -webkit-overflow-scrolling: touch;
-                        scrollbar-width: none;
-                    }
-                    .hr-sub-nav::-webkit-scrollbar { display: none; }
-                    
-                    .hr-sub-nav button {
-                        flex: 0 0 auto;
-                        flex-direction: column;
-                        padding: 8px 12px !important;
-                        font-size: 10px !important;
-                        background: transparent !important;
-                        color: #64748b !important;
-                        min-width: 70px;
-                        gap: 2px !important;
-                    }
-                    .hr-sub-nav button.active-hr-btn {
-                        color: #6366f1 !important;
-                    }
-                    .hr-sub-nav button svg {
-                        width: 20px !important;
-                        height: 20px !important;
-                    }
-                    .hr-main-container {
-                        padding-bottom: 90px !important;
-                    }
-                    .hr-stats-grid {
-                        grid-template-columns: 1fr;
-                    }
-                    .form-grid-responsive {
-                        grid-template-columns: 1fr !important;
-                    }
-                    .employee-list-header {
-                        flex-direction: column;
-                        align-items: stretch !important;
-                    }
-                }
-
-                @media (max-width: 640px) {
-                    .hr-header-section h2 {
-                        font-size: 1.5rem !important;
-                    }
-                }
-            `}</style>
-            {/* Header */}
-            <div className="hr-header-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
-                <div>
-                    <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: '#1e293b' }}>HR & Staff Management</h2>
-                    <p style={{ margin: '5px 0 0 0', color: '#64748b' }}>Manage employees, departments, payroll and performance</p>
-                </div>
-                <div style={{ display: 'flex', gap: '15px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <div style={{ fontSize: '13px', color: '#64748b' }}>
-                        Role: <select value={userRole} onChange={(e) => setUserRole(e.target.value)} style={{ border: 'none', background: 'transparent', fontWeight: 700, color: '#1e293b', cursor: 'pointer' }}>
-                            <option>Admin</option>
-                            <option>HR Manager</option>
-                            <option>Staff</option>
-                        </select>
-                    </div>
-                    {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                        <button onClick={() => { setView('employees'); setShowAddEmployee(true); }} className="btn-primary" style={{ padding: '10px 20px', fontSize: '14px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <UserPlus size={18} /> Add Employee
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            {/* Sub-Navigation */}
-            <div className="hr-sub-nav" style={{ display: 'flex', gap: '10px', background: 'white', padding: '6px', borderRadius: '15px', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', width: 'fit-content', flexWrap: 'wrap' }}>
-                <HRNavBtn icon={<LayoutDashboard size={18} />} label="Dashboard" active={view === 'dashboard'} onClick={() => setView('dashboard')} className={view === 'dashboard' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<Users size={18} />} label="Employees" active={view === 'employees'} onClick={() => setView('employees')} className={view === 'employees' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<Building size={18} />} label="Departments" active={view === 'departments'} onClick={() => setView('departments')} className={view === 'departments' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<Clock size={18} />} label="Attendance" active={view === 'attendance'} onClick={() => setView('attendance')} className={view === 'attendance' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<Calendar size={18} />} label="Leave" active={view === 'leave'} onClick={() => setView('leave')} className={view === 'leave' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<DollarSign size={18} />} label="Payroll" active={view === 'payroll'} onClick={() => setView('payroll')} className={view === 'payroll' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<TrendingUp size={18} />} label="Performance" active={view === 'performance'} onClick={() => setView('performance')} className={view === 'performance' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<FileText size={18} />} label="Documents" active={view === 'documents'} onClick={() => setView('documents')} className={view === 'documents' ? 'active-hr-btn' : ''} />
-                <HRNavBtn icon={<PieChartIcon size={18} />} label="Reports" active={view === 'reports'} onClick={() => setView('reports')} className={view === 'reports' ? 'active-hr-btn' : ''} />
-            </div>
-
-            {/* View Content */}
-            {view === 'dashboard' && renderDashboard()}
-
-            {view === 'employees' && (
-                showAddEmployee ?
-                    <AddEmployeeSection 
-                        onCancel={() => { setShowAddEmployee(false); setEditEmployeeData(null); }} 
-                        onSave={handleCreateEmployee}
-                        editData={editEmployeeData}
-                    /> :
-                    <EmployeeListSection 
-                        employees={employees} 
-                        onAddNew={handleAddNewClick} 
-                        onEdit={handleEditEmployeeClick}
-                        onDelete={handleDeleteEmployee}
-                        userRole={userRole} 
-                    />
-            )}
-
-            {view === 'departments' && (
-                <DepartmentsManagementSection departments={departmentsData} userRole={userRole} />
-            )}
-
-            {view === 'leave' && <LeaveManagementSection userRole={userRole} />}
-
-            {view === 'payroll' && <PayrollManagementSection />}
-
-            {view === 'performance' && <PerformanceTrackingSection />}
-
-            {view === 'documents' && <DocumentsManagementSection />}
-
-            {view === 'reports' && <HRReportsSection />}
-        </div>
-    );
-};
-
-// --- Sub-Components ---
-
-const HRStatCard = ({ title, value, trend, icon, color }) => (
-    <div className="portal-content-card" style={{ padding: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: `${color}15`, color: color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {icon}
-            </div>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#10b981', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px' }}>{trend}</span>
-        </div>
-        <div>
-            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500 }}>{title}</span>
-            <h4 style={{ margin: '4px 0 0 0', fontSize: '1.5rem', fontWeight: 800 }}>{value}</h4>
-        </div>
-    </div>
-);
-
-const HRNavBtn = ({ icon, label, active, onClick, className }) => (
-    <button
-        onClick={onClick}
-        className={className}
-        style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 18px',
-            borderRadius: '10px',
-            border: 'none',
-            background: active ? '#6366f1' : 'transparent',
-            color: active ? 'white' : '#64748b',
-            cursor: 'pointer',
-            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-            fontWeight: 600,
-            fontSize: '14px'
-        }}
-    >
-        {icon}
-        {label}
-    </button>
-);
-
-const EmployeeListSection = ({ employees, onAddNew, onEdit, onDelete, userRole }) => {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [deptFilter, setDeptFilter] = useState('All');
-
-    const filtered = employees.filter(emp => {
-        const name = (emp.full_name || emp.name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || 'Employee').toLowerCase();
-        const id = String(emp.id || '').toLowerCase();
-        const dept = (emp.department || emp.dept || '').toLowerCase();
-        
-        const matchesSearch = name.includes(searchTerm.toLowerCase()) || id.includes(searchTerm.toLowerCase());
-        const matchesDept = deptFilter === 'All' || deptFilter === 'All Departments' || dept === deptFilter.toLowerCase();
-        return matchesSearch && matchesDept;
-    });
-
-    return (
-        <div className="portal-content-card animations-fade-in" style={{ padding: '25px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', gap: '20px', flexWrap: 'wrap' }}>
-                <div style={{ position: 'relative', flex: 1, minWidth: '250px' }}>
-                    <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                    <input
-                        type="text"
-                        placeholder="Search employees by name or ID..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        style={{ width: '100%', padding: '10px 10px 10px 40px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '14px' }}
-                    />
-                </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <select
-                        value={deptFilter}
-                        onChange={(e) => setDeptFilter(e.target.value)}
-                        style={{ padding: '10px 15px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '14px', background: 'white' }}
-                    >
-                        <option>All Departments</option>
-                        <option>Management</option>
-                        <option>Finance</option>
-                        <option>Sales</option>
-                        <option>Customer Support</option>
-                        <option>Development</option>
-                        <option>Marketing</option>
-                    </select>
-                    {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                        <button onClick={onAddNew} className="btn-primary" style={{ padding: '10px 20px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Plus size={18} /> Add Employee
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            <div className="table-responsive">
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                    <thead>
-                        <tr style={{ borderBottom: '2px solid #f1f5f9' }}>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Employee</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Role & Dept</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Email</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Joined</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Status</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filtered.map((emp) => (
-                            <tr key={emp.id} style={{ borderBottom: '1px solid #f1f5f9' }} className="hover-bg-light">
-                                <td style={{ padding: '15px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                        <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1', fontWeight: 700, fontSize: '12px' }}>
-                                            {(emp.full_name || emp.name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || 'EMP').split(' ').map(n => n[0]).join('')}
-                                        </div>
-                                        <div>
-                                            <div style={{ fontWeight: 600, fontSize: '14px' }}>{emp.full_name || emp.name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || 'Employee'}</div>
-                                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>{emp.id}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style={{ padding: '15px' }}>
-                                    <div style={{ fontSize: '14px', fontWeight: 500 }}>{emp.designation || emp.role}</div>
-                                    <div style={{ fontSize: '12px', color: '#64748b' }}>{emp.department || emp.dept}</div>
-                                </td>
-                                <td style={{ padding: '15px', fontSize: '14px', color: '#64748b' }}>{emp.email || emp.email_address}</td>
-                                <td style={{ padding: '15px', fontSize: '14px', color: '#64748b' }}>{emp.date_joining || emp.joinDate}</td>
-                                <td style={{ padding: '15px' }}>
-                                    <span style={{
-                                        padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 700,
-                                        background: (emp.status === 'Active' || emp.status === 'active') ? '#ecfdf5' : '#fef2f2',
-                                        color: (emp.status === 'Active' || emp.status === 'active') ? '#10b981' : '#ef4444'
-                                    }}>{emp.status || 'active'}</span>
-                                </td>
-                                <td style={{ padding: '15px' }}>
-                                    <div style={{ display: 'flex', gap: '8px' }}>
-                                        {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                                            <>
-                                                <button 
-                                                    title="Edit Employee" 
-                                                    onClick={() => onEdit(emp)}
-                                                    style={{ background: '#ecfdf5', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#10b981' }}
-                                                >
-                                                    <Edit size={16} />
-                                                </button>
-                                                <button 
-                                                    title="Delete Employee" 
-                                                    onClick={() => onDelete(emp.id)}
-                                                    style={{ background: '#fef2f2', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </>
-                                        )}
-                                        <button title="View Profile" style={{ background: '#f8fafc', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#64748b' }}><Search size={16} /></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-};
-
-const AddEmployeeSection = ({ onCancel, onSave, editData }) => {
-    const [name, setName] = useState(editData ? (editData.full_name || `${editData.first_name || ''} ${editData.last_name || ''}`.trim()) : '');
-    const [gender, setGender] = useState(editData?.gender || 'Male');
-    const [dob, setDob] = useState(editData?.date_of_birth || '');
-    const [nationalId, setNationalId] = useState(editData?.national_id || '');
-    const [email, setEmail] = useState(editData?.email || editData?.email_address || '');
-    const [phone, setPhone] = useState(editData?.cell_phone || '');
-    const [address, setAddress] = useState(editData?.address || '');
-    const [dept, setDept] = useState(editData?.department || editData?.dept || 'Management');
-    const [designation, setDesignation] = useState(editData?.designation || editData?.role || '');
-    const [empType, setEmpType] = useState(editData?.employment_type || 'full_time');
-    const [dateJoining, setDateJoining] = useState(editData?.date_joining || editData?.joinDate || '');
-    const [status, setStatus] = useState(editData?.status || 'active');
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        onSave({
-            name,
-            gender,
-            date_of_birth: dob || null,
-            national_id: nationalId,
-            email,
-            cell_phone: phone,
-            address,
-            department: dept,
-            designation,
-            employment_type: empType,
-            date_joining: dateJoining || null,
-            status
         });
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    const scopedEmployees = useMemo(
+        () => scopeEmployeesForUser(rawEmployees, currentUser, perms),
+        [rawEmployees, currentUser, perms]
+    );
+
+    const filteredEmployees = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return scopedEmployees.filter((emp) => {
+            const name = getEmployeeName(emp).toLowerCase();
+            const email = String(emp.email || '').toLowerCase();
+            const role = String(emp.job_title || emp.role || '').toLowerCase();
+            const dept = getEmployeeDepartment(emp);
+            const status = emp.status || (emp.is_active === false ? 'Inactive' : 'Active');
+
+            if (deptFilter !== 'All' && dept !== deptFilter) return false;
+            if (statusFilter !== 'All' && status.toLowerCase() !== statusFilter.toLowerCase()) return false;
+            if (q && !name.includes(q) && !email.includes(q) && !role.includes(q) && !dept.toLowerCase().includes(q)) {
+                return false;
+            }
+            return true;
+        });
+    }, [scopedEmployees, search, deptFilter, statusFilter]);
+
+    const metrics = useMemo(() => {
+        const total = scopedEmployees.length;
+        const active = scopedEmployees.filter(
+            (e) => e.is_active !== false && String(e.status || 'Active').toLowerCase() === 'active'
+        ).length;
+        const pendingLeaves = leaves.filter((l) => String(l.status || '').toLowerCase() === 'pending').length;
+        const totalNetPayroll = payrollRows.reduce((sum, r) => sum + Number(r.netPay || r.net_pay || 0), 0);
+
+        const deptMap = {};
+        scopedEmployees.forEach((e) => {
+            const d = getEmployeeDepartment(e);
+            deptMap[d] = (deptMap[d] || 0) + 1;
+        });
+        const deptChart = Object.entries(deptMap).map(([name, staff]) => ({ name, staff }));
+
+        return { total, active, pendingLeaves, totalNetPayroll, deptChart, deptNames: Object.keys(deptMap) };
+    }, [scopedEmployees, leaves, payrollRows]);
+
+    const attendanceAnalysis = useMemo(
+        () => computePerStaffAttendance(scopedEmployees, attendance),
+        [scopedEmployees, attendance]
+    );
+
+    const handleExportAttendanceCsv = () => {
+        const headers = ['Staff Member', 'Department', 'Attended Days', 'Working Days', 'On Time', 'Late', 'Absent', 'Attendance %', 'Punctuality %'];
+        const rows = attendanceAnalysis.perStaff.map((s) => [
+            s.name,
+            s.department,
+            s.attendedDays,
+            s.workingDaysToDate,
+            s.onTimeDays,
+            s.lateDays,
+            s.absentDays,
+            `${s.attendanceRate}%`,
+            `${s.punctualityRate}%`
+        ]);
+        const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `royal-staff-attendance-rates-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exported per-staff attendance percentages for ${attendanceAnalysis.perStaff.length} staff.`);
     };
 
-    return (
-        <form onSubmit={handleSubmit} className="portal-content-card animations-fade-in" style={{ padding: '30px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-                <h3 style={{ margin: 0 }}>{editData ? 'Edit Employee Profile' : 'Add New Employee'}</h3>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    <button type="button" onClick={onCancel} style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #e2e8f0', background: 'white', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-                    <button type="submit" className="btn-primary" style={{ padding: '10px 25px', borderRadius: '10px', fontWeight: 600 }}>Save Employee</button>
-                </div>
-            </div>
+    const openAddEmployee = () => {
+        setEditingEmp(null);
+        setEmpForm(EMPTY_EMP_FORM);
+        setEmpModalOpen(true);
+    };
 
-            <div className="form-grid-responsive" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '30px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-                    <div className="card-section">
-                        <h4 style={{ margin: '0 0 15px 0', fontSize: '15px', color: '#6366f1' }}>Basic Information</h4>
-                        <div className="form-grid-responsive" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                            <HRInputField label="Full Name" placeholder="e.g. Michael Jordan" value={name} onChange={e => setName(e.target.value)} />
-                            <HRSelectField label="Gender" options={['Male', 'Female', 'Other']} value={gender} onChange={e => setGender(e.target.value)} />
-                            <HRInputField label="Date of Birth" type="date" value={dob} onChange={e => setDob(e.target.value)} />
-                            <HRInputField label="National ID / Passport" placeholder="ID Number" value={nationalId} onChange={e => setNationalId(e.target.value)} />
-                        </div>
-                    </div>
+    const openEditEmployee = (emp) => {
+        setEditingEmp(emp);
+        setEmpForm({
+            first_name: emp.first_name || getEmployeeName(emp).split(' ')[0] || '',
+            last_name: emp.last_name || getEmployeeName(emp).split(' ').slice(1).join(' ') || '',
+            email: emp.email || '',
+            phone: emp.phone || emp.phone_number || '',
+            job_title: emp.job_title || emp.role || '',
+            department: getEmployeeDepartment(emp),
+            employment_type: emp.employment_type || 'Full-Time',
+            status: emp.status || 'Active',
+            basic_salary: emp.basic_salary || emp.salary || '',
+            kra_pin: emp.kra_pin || emp.tax_pin || '',
+            nssf_number: emp.nssf_number || '',
+            sha_number: emp.sha_number || '',
+            date_joined: emp.date_joined || new Date().toISOString().slice(0, 10)
+        });
+        setEmpModalOpen(true);
+    };
 
-                    <div className="card-section">
-                        <h4 style={{ margin: '0 0 15px 0', fontSize: '15px', color: '#6366f1' }}>Contact Information</h4>
-                        <div className="form-grid-responsive" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                            <HRInputField label="Email Address" type="email" placeholder="email@company.com" value={email} onChange={e => setEmail(e.target.value)} />
-                            <HRInputField label="Phone Number" placeholder="+123 456 789" value={phone} onChange={e => setPhone(e.target.value)} />
-                            <div style={{ gridColumn: 'span 2' }}>
-                                <HRInputField label="Residential Address" placeholder="Street, City, Country" value={address} onChange={e => setAddress(e.target.value)} />
-                            </div>
-                        </div>
-                    </div>
+    const handleSaveEmployee = async (e) => {
+        e.preventDefault();
+        setSavingEmp(true);
+        try {
+            const payload = {
+                ...empForm,
+                full_name: `${empForm.first_name} ${empForm.last_name}`.trim(),
+                basic_salary: empForm.basic_salary ? Number(empForm.basic_salary) : 0
+            };
+            await saveEmployeeRecord(payload, editingEmp?.id || null);
+            setEmpModalOpen(false);
+            showToast(editingEmp ? 'Employee record updated.' : 'New employee onboarded successfully.');
+            await loadAllHrData();
+        } catch (err) {
+            showToast(err?.message || 'Failed to save employee to backend.', 'error');
+        } finally {
+            setSavingEmp(false);
+        }
+    };
 
-                    <div className="card-section">
-                        <h4 style={{ margin: '0 0 15px 0', fontSize: '15px', color: '#6366f1' }}>Employment Details</h4>
-                        <div className="form-grid-responsive" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                            <HRSelectField label="Department" options={['Management', 'Finance', 'Sales', 'Support', 'Development', 'Marketing']} value={dept} onChange={e => setDept(e.target.value)} />
-                            <HRInputField label="Job Title" placeholder="e.g. Senior Manager" value={designation} onChange={e => setDesignation(e.target.value)} />
-                            <HRSelectField label="Employment Type" options={[{value: 'full_time', label: 'Full-Time'}, {value: 'part_time', label: 'Part-Time'}, {value: 'contract', label: 'Contract'}, {value: 'casual', label: 'Casual'}]} value={empType} onChange={e => setEmpType(e.target.value)} />
-                            <HRInputField label="Date of Joining" type="date" value={dateJoining} onChange={e => setDateJoining(e.target.value)} />
-                            <HRSelectField label="Status" options={[{value: 'active', label: 'Active'}, {value: 'inactive', label: 'Inactive'}]} value={status} onChange={e => setStatus(e.target.value)} />
-                        </div>
-                    </div>
-                </div>
+    const handleDeleteEmployee = async (emp) => {
+        if (!perms.canDeleteEmployee) return;
+        if (!window.confirm(`Remove ${getEmployeeName(emp)} from staff directory?`)) return;
+        try {
+            await removeEmployeeRecord(emp);
+            setViewingEmp(null);
+            showToast('Employee removed.');
+            await loadAllHrData();
+        } catch (err) {
+            showToast(err?.message || 'Could not delete employee.', 'error');
+        }
+    };
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-                    <div className="portal-content-card" style={{ padding: '20px', background: '#f8fafc', border: 'none', textAlign: 'center' }}>
-                        <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: '#e2e8f0', margin: '0 auto 15px auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Users size={40} color="#94a3b8" />
-                        </div>
-                        <button type="button" style={{ background: '#6366f1', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Upload Photo</button>
-                    </div>
+    const handleClockIn = async () => {
+        await clockInStaff(currentUser);
+        showToast('Clocked in successfully (EAT).');
+        const att = await fetchAttendance();
+        setAttendance(att.data);
+    };
 
-                    <div className="card-section">
-                        <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#475569' }}>Notes / Professional Summary</h4>
-                        <textarea style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0', minHeight: '120px', fontSize: '14px' }} placeholder="Additional information about the candidate..." />
-                    </div>
+    const handleClockOut = async () => {
+        await clockOutStaff(currentUser);
+        showToast('Clocked out recorded (EAT).');
+        const att = await fetchAttendance();
+        setAttendance(att.data);
+    };
 
-                    <div style={{ background: '#fffbeb', padding: '15px', borderRadius: '15px', border: '1px dashed #f59e0b' }}>
-                        <h5 style={{ margin: '0 0 8px 0', color: '#d97706', display: 'flex', alignItems: 'center', gap: '5px' }}><AlertCircle size={14} /> HR Tip</h5>
-                        <p style={{ margin: 0, fontSize: '12px', color: '#92400e' }}>Ensure the email address matches the company domain for auto-provisioning systems.</p>
-                    </div>
-                </div>
-            </div>
-        </form>
+    const handleSaveDepartment = async (e) => {
+        e.preventDefault();
+        if (!deptForm.name.trim()) return;
+        await saveDepartmentRecord(deptForm);
+        setDeptModalOpen(false);
+        setDeptForm({ name: '', head: '', budget_kes: '' });
+        showToast('Department saved.');
+        const res = await fetchDepartments(rawEmployees);
+        setDepartments(res.data);
+    };
+
+    const handleSubmitLeave = async (e) => {
+        e.preventDefault();
+        await submitLeaveRequest(leaveForm, currentUser);
+        setLeaveModalOpen(false);
+        setLeaveForm({
+            leave_type: 'Annual Leave',
+            start_date: new Date().toISOString().slice(0, 10),
+            end_date: new Date().toISOString().slice(0, 10),
+            reason: ''
+        });
+        showToast('Leave request submitted for approval.');
+        const res = await fetchLeaves();
+        setLeaves(res.data);
+    };
+
+    const handleLeaveDecision = async (leave, decision) => {
+        await updateLeaveStatus(leave, decision);
+        showToast(`Leave request ${decision.toLowerCase()}.`);
+        const res = await fetchLeaves();
+        setLeaves(res.data);
+    };
+
+    const handleRunPayroll = async () => {
+        if (!perms.canRunPayroll) return;
+        const period = new Date().toLocaleDateString('en-KE', { month: 'long', year: 'numeric' });
+        await runMonthlyPayroll(period, scopedEmployees);
+        showToast(`Processed statutory KES payroll for ${period}.`);
+        const res = await fetchPayroll(scopedEmployees);
+        setPayrollRows(res.data);
+    };
+
+    const handleAddReview = async (e) => {
+        e.preventDefault();
+        if (!reviewForm.employee_name.trim()) return;
+        await addPerformanceReview(reviewForm);
+        setReviewModalOpen(false);
+        setReviewForm({ employee_name: '', period: 'Q4 2026', rating: '4.5', notes: '' });
+        showToast('Performance review logged.');
+        const res = await fetchPerformance();
+        setReviews(res.data);
+    };
+
+    const handleUploadDoc = async (e) => {
+        e.preventDefault();
+        if (!docForm.title.trim()) return;
+        await uploadHrDocument({ title: docForm.title, category: docForm.category }, docForm.file);
+        setDocModalOpen(false);
+        setDocForm({ title: '', category: 'Employment Contract', file: null });
+        showToast('HR document saved.');
+        const res = await fetchHrDocuments();
+        setHrDocs(res.data);
+    };
+
+    const handleExportEmployeesCsv = () => {
+        const headers = ['Name', 'Role', 'Department', 'Email', 'Phone', 'Status', 'Date Joined'];
+        const rows = scopedEmployees.map((e) => [
+            getEmployeeName(e),
+            e.job_title || e.role || 'Staff',
+            getEmployeeDepartment(e),
+            e.email || '',
+            e.phone || e.phone_number || '',
+            e.status || 'Active',
+            e.date_joined || ''
+        ]);
+        const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `royal-staff-directory-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${scopedEmployees.length} staff records to CSV.`);
+    };
+
+    const meta = VIEW_META[activeView];
+
+    const renderRestricted = (featureName) => (
+        <div className="hr-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
+            <Lock size={28} color="#dc2626" style={{ marginBottom: 10 }} />
+            <h3 style={{ margin: '0 0 6px', color: '#0f172a' }}>{featureName} Restricted</h3>
+            <p style={{ margin: 0, fontSize: 13.5, color: '#64748b' }}>
+                Your account does not have clearance to view {featureName.toLowerCase()}. Contact HR or an Administrator.
+            </p>
+        </div>
     );
-};
-
-const HRInputField = ({ label, placeholder, type = "text", value, onChange }) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-        <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>{label}</label>
-        <input 
-            type={type} 
-            placeholder={placeholder} 
-            value={value || ''} 
-            onChange={onChange} 
-            style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '14px', background: 'white' }} 
-        />
-    </div>
-);
-
-const HRSelectField = ({ label, options, value, onChange }) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-        <label style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>{label}</label>
-        <select 
-            value={value} 
-            onChange={onChange} 
-            style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '14px', background: 'white' }}
-        >
-            {options.map((opt, i) => {
-                const val = typeof opt === 'object' ? opt.value : opt;
-                const lbl = typeof opt === 'object' ? opt.label : opt;
-                return <option key={i} value={val}>{lbl}</option>;
-            })}
-        </select>
-    </div>
-);
-
-const AttendanceStatusBadge = ({ status }) => {
-    let bg = '#f1f5f9', color = '#64748b';
-    if (status === 'Present') { bg = '#ecfdf5'; color = '#10b981'; }
-    if (status === 'Late') { bg = '#fffbeb'; color = '#f59e0b'; }
-    if (status === 'Absent') { bg = '#fef2f2'; color = '#ef4444'; }
-    if (status === 'On Leave') { bg = '#eff6ff'; color = '#6366f1'; }
 
     return (
-        <span style={{
-            padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 700,
-            background: bg, color: color
-        }}>{status}</span>
-    );
-};
+        <div className="hr-page">
+            {/* Dark-Teal Command Header */}
+            <div className="hr-header">
+                <div className="hr-header-left">
+                    <div className="hr-badges">
+                        <span className="hr-pill hr-pill-orange">
+                            <ShieldCheck size={12} /> {perms.scopeLabel}
+                        </span>
+                        <span className="hr-pill hr-pill-muted">
+                            <Building2 size={12} /> {companyName}
+                        </span>
+                        <span className="hr-pill hr-pill-emerald">
+                            {empSource === 'live' ? 'Live /api/v1/hr/ Connected' : 'Offline Sync Mode'}
+                        </span>
+                    </div>
+                    <h2 className="hr-title">{meta.title}</h2>
+                    <p className="hr-subtitle">{meta.desc}</p>
+                </div>
 
-const AttendanceManagementSection = ({ attendance, userRole }) => {
-    return (
-        <div className="portal-content-card animations-fade-in" style={{ padding: '25px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', gap: '20px', flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0 }}>Daily Attendance Log</h3>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <input type="date" style={{ padding: '8px', borderRadius: '8px', border: '1px solid #e2e8f0' }} defaultValue="2026-03-09" />
-                    {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                        <button className="btn-primary" style={{ padding: '10px 20px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Clock size={18} /> Manual Entry
+                <div className="hr-header-actions">
+                    <button type="button" className="hr-btn hr-btn-ghost" onClick={loadAllHrData} disabled={loading}>
+                        <RefreshCw size={14} /> {loading ? 'Syncing...' : 'Refresh'}
+                    </button>
+                    {activeView === 'attendance' && (
+                        <>
+                            <button type="button" className="hr-btn hr-btn-primary" onClick={handleClockIn}>
+                                <Clock size={14} /> Clock In
+                            </button>
+                            <button type="button" className="hr-btn hr-btn-ghost" onClick={handleClockOut}>
+                                Clock Out
+                            </button>
+                        </>
+                    )}
+                    {activeView === 'leave' && (
+                        <button type="button" className="hr-btn hr-btn-primary" onClick={() => setLeaveModalOpen(true)}>
+                            <Calendar size={14} /> Request Leave
+                        </button>
+                    )}
+                    {activeView === 'departments' && perms.canManageDepartments && (
+                        <button type="button" className="hr-btn hr-btn-primary" onClick={() => setDeptModalOpen(true)}>
+                            <Building2 size={14} /> Add Department
+                        </button>
+                    )}
+                    {activeView === 'payroll' && perms.canRunPayroll && (
+                        <button type="button" className="hr-btn hr-btn-primary" onClick={handleRunPayroll}>
+                            <DollarSign size={14} /> Run Monthly Payroll
+                        </button>
+                    )}
+                    {(activeView === 'dashboard' || activeView === 'employees') && perms.canCreateEmployee && (
+                        <button type="button" className="hr-btn hr-btn-primary" onClick={openAddEmployee}>
+                            <UserPlus size={14} /> Add Employee
                         </button>
                     )}
                 </div>
             </div>
 
-            <div className="table-responsive">
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                    <thead>
-                        <tr style={{ borderBottom: '2px solid #f1f5f9' }}>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Employee</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Date</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Check-In</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Check-Out</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Work Hours</th>
-                            <th style={{ padding: '15px', color: '#64748b', fontSize: '13px', fontWeight: 600 }}>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {attendance.map((record) => (
-                            <tr key={record.id} style={{ borderBottom: '1px solid #f1f5f9' }} className="hover-bg-light">
-                                <td style={{ padding: '15px', fontWeight: 600, fontSize: '14px' }}>{record.name}</td>
-                                <td style={{ padding: '15px', fontSize: '14px', color: '#64748b' }}>{record.date}</td>
-                                <td style={{ padding: '15px', fontSize: '14px', color: '#64748b' }}>{record.checkIn}</td>
-                                <td style={{ padding: '15px', fontSize: '14px', color: '#64748b' }}>{record.checkOut}</td>
-                                <td style={{ padding: '15px', fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>{record.hours}</td>
-                                <td style={{ padding: '15px' }}>
-                                    <AttendanceStatusBadge status={record.status} />
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-};
-
-const LeaveManagementSection = ({ userRole }) => {
-    const leaveRequests = [
-        { id: 1, name: 'David Miller', type: 'Sick Leave', start: '2026-03-10', end: '2026-03-12', days: 3, status: 'Pending' },
-        { id: 2, name: 'Emily Davis', type: 'Annual Leave', start: '2026-04-01', end: '2026-04-10', days: 10, status: 'Approved' },
-        { id: 3, name: 'Robert Brown', type: 'Emergency Leave', start: '2026-03-08', end: '2026-03-09', days: 2, status: 'Rejected' },
-    ];
-
-    return (
-        <div className="animations-fade-in hr-leave-grid" style={{ gap: '25px' }}>
-            <div className="portal-content-card" style={{ padding: '25px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                    <h3 style={{ margin: 0 }}>Leave Requests</h3>
-                    <button className="btn-primary" style={{ padding: '8px 15px', borderRadius: '8px', fontSize: '13px' }}>Apply for Leave</button>
-                </div>
-                <div className="table-responsive">
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead>
-                            <tr style={{ borderBottom: '2px solid #f1f5f9' }}>
-                                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#64748b' }}>Employee</th>
-                                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#64748b' }}>Type</th>
-                                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#64748b' }}>Duration</th>
-                                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#64748b' }}>Status</th>
-                                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#64748b' }}>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {leaveRequests.map(req => (
-                                <tr key={req.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                    <td style={{ padding: '12px', fontSize: '14px', fontWeight: 600 }}>{req.name}</td>
-                                    <td style={{ padding: '12px', fontSize: '14px' }}>{req.type}</td>
-                                    <td style={{ padding: '12px', fontSize: '13px', color: '#64748b' }}>
-                                        {req.start} to {req.end}<br />
-                                        <span style={{ fontWeight: 700, color: '#1e293b' }}>{req.days} Days</span>
-                                    </td>
-                                    <td style={{ padding: '12px' }}>
-                                        <span style={{
-                                            padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 700,
-                                            background: req.status === 'Approved' ? '#ecfdf5' : req.status === 'Pending' ? '#fffbeb' : '#fef2f2',
-                                            color: req.status === 'Approved' ? '#10b981' : req.status === 'Pending' ? '#f59e0b' : '#ef4444'
-                                        }}>{req.status}</span>
-                                    </td>
-                                    <td style={{ padding: '12px' }}>
-                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                            <button style={{ background: '#ecfdf5', color: '#10b981', border: 'none', padding: '5px', borderRadius: '6px', cursor: 'pointer' }}><CheckCircle size={16} /></button>
-                                            <button style={{ background: '#fef2f2', color: '#ef4444', border: 'none', padding: '5px', borderRadius: '6px', cursor: 'pointer' }}><AlertCircle size={16} /></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-                <div className="portal-content-card" style={{ padding: '20px' }}>
-                    <h3 style={{ margin: '0 0 15px 0', fontSize: '1.1rem' }}>Leave Balance</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                        <LeaveBalanceItem label="Annual Leave" used={15} total={24} color="#6366f1" />
-                        <LeaveBalanceItem label="Sick Leave" used={2} total={12} color="#f43f5e" />
-                        <LeaveBalanceItem label="Emergency Leave" used={0} total={5} color="#f59e0b" />
-                    </div>
-                </div>
-                <div style={{
-                    padding: '20px', borderRadius: '20px', background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-                    color: 'white', display: 'flex', flexDirection: 'column', gap: '10px'
-                }}>
-                    <h4 style={{ margin: 0 }}>HR Leave Policy</h4>
-                    <p style={{ margin: 0, fontSize: '13px', opacity: 0.9 }}>
-                        Leave requests must be submitted at least 2 weeks in advance for approval.
-                    </p>
-                    <button style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: 'white', padding: '8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Download Policy PDF</button>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-const LeaveBalanceItem = ({ label, used, total, color }) => (
-    <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '5px' }}>
-            <span style={{ color: '#64748b' }}>{label}</span>
-            <span style={{ fontWeight: 700 }}>{used} / {total} Days</span>
-        </div>
-        <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '3px', overflow: 'hidden' }}>
-            <div style={{ width: `${(used / total) * 100}%`, height: '100%', background: color, borderRadius: '3px' }} />
-        </div>
-    </div>
-);
-
-const PayrollManagementSection = () => {
-    const payrollRows = [
-        { id: 1, name: 'John Doe', salary: '$5,500', tax: '$825', net: '$4,675', status: 'Paid' },
-        { id: 2, name: 'Jane Smith', salary: '$6,800', tax: '$1,020', net: '$5,780', status: 'Pending' },
-        { id: 3, name: 'Michael Chen', salary: '$7,200', tax: '$1,080', net: '$6,120', status: 'Paid' },
-    ];
-
-    return (
-        <div className="portal-content-card animations-fade-in" style={{ padding: '25px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                <h3 style={{ margin: 0 }}>Monthly Payroll - June 2026</h3>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    <button className="btn-text" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><Download size={16} /> Export CSV</button>
-                    <button className="btn-primary" style={{ padding: '10px 20px', borderRadius: '10px' }}>Process Batch Payroll</button>
-                </div>
-            </div>
-
-            <div className="table-responsive">
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead>
-                        <tr style={{ borderBottom: '2px solid #f1f5f9', textAlign: 'left' }}>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Employee</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Gross Salary</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Taxes & Ded.</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Net Pay</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Status</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Payslip</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {payrollRows.map(row => (
-                            <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '15px', fontWeight: 600 }}>{row.name}</td>
-                                <td style={{ padding: '15px' }}>{row.salary}</td>
-                                <td style={{ padding: '15px', color: '#ef4444' }}>-{row.tax}</td>
-                                <td style={{ padding: '15px', fontWeight: 700, color: '#10b981' }}>{row.net}</td>
-                                <td style={{ padding: '15px' }}>
-                                    <span style={{
-                                        padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 700,
-                                        background: row.status === 'Paid' ? '#ecfdf5' : '#fffbeb',
-                                        color: row.status === 'Paid' ? '#10b981' : '#f59e0b'
-                                    }}>{row.status}</span>
-                                </td>
-                                <td style={{ padding: '15px' }}>
-                                    <button style={{ background: '#f1f5f9', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}>
-                                        <FileText size={14} /> PDF
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-};
-
-const PerformanceTrackingSection = () => {
-    const reviews = [
-        { id: 1, name: 'John Doe', rating: 'Excellent', score: 95, lastReview: '2026-01-15' },
-        { id: 2, name: 'Jane Smith', rating: 'Good', score: 82, lastReview: '2025-12-20' },
-        { id: 3, name: 'Michael Chen', rating: 'Excellent', score: 98, lastReview: '2026-02-10' },
-    ];
-
-    return (
-        <div className="animations-fade-in">
-            <div className="hr-reports-grid" style={{ gap: '25px', marginBottom: '25px' }}>
-                {reviews.map(rev => (
-                    <div key={rev.id} className="portal-content-card" style={{ padding: '25px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <div style={{ width: '50px', height: '50px', borderRadius: '50%', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '18px', color: '#6366f1' }}>
-                                {rev.name[0]}
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: '24px', fontWeight: 800, color: rev.score > 90 ? '#10b981' : '#6366f1' }}>{rev.score}%</div>
-                                <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>Performance Score</div>
-                            </div>
-                        </div>
-                        <h4 style={{ margin: '0 0 5px 0' }}>{rev.name}</h4>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '15px' }}>
-                            <span style={{
-                                padding: '2px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 700,
-                                background: rev.rating === 'Excellent' ? '#ecfdf5' : '#eff6ff',
-                                color: rev.rating === 'Excellent' ? '#10b981' : '#6366f1'
-                            }}>{rev.rating}</span>
-                        </div>
-                        <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '20px' }}>
-                            Last Review: <span style={{ fontWeight: 600 }}>{rev.lastReview}</span>
-                        </div>
-                        <button className="btn-text" style={{ width: '100%', textAlign: 'center', padding: '10px', border: '1px solid #f1f5f9', borderRadius: '10px' }}>View Full Review</button>
-                    </div>
-                ))}
-            </div>
-
-            <div className="portal-content-card" style={{ padding: '25px' }}>
-                <h3 style={{ margin: '0 0 20px 0' }}>Performance Goals & Feedback</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                    <div style={{ padding: '15px', background: '#f8fafc', borderRadius: '15px', display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-                        <div style={{ padding: '10px', borderRadius: '10px', background: '#ecfdf5', color: '#10b981' }}><TrendingUp size={20} /></div>
-                        <div>
-                            <div style={{ fontWeight: 600, fontSize: '14px' }}>Q3 Development Objective</div>
-                            <p style={{ margin: '5px 0 0 0', fontSize: '13px', color: '#64748b' }}>Complete the HR & Staff management module with 100% test coverage.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-const DocumentsManagementSection = () => {
-    const documents = [
-        { id: 1, name: 'Employment_Contract_John.pdf', type: 'Contract', size: '1.2 MB', date: '2026-01-20' },
-        { id: 2, name: 'Company_Policy_2026.pdf', type: 'Policy', size: '3.5 MB', date: '2026-01-01' },
-        { id: 3, name: 'NDA_Jane_Smith.pdf', type: 'Legal', size: '0.8 MB', date: '2026-02-15' },
-    ];
-
-    return (
-        <div className="portal-content-card animations-fade-in" style={{ padding: '25px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                <h3 style={{ margin: 0 }}>Staff & Company Documents</h3>
-                <button className="btn-primary" style={{ padding: '10px 20px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Plus size={18} /> Upload Document
-                </button>
-            </div>
-            <div className="table-responsive">
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead>
-                        <tr style={{ borderBottom: '2px solid #f1f5f9', textAlign: 'left' }}>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Document Name</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Category</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Size</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Upload Date</th>
-                            <th style={{ padding: '15px', fontSize: '13px', color: '#64748b' }}>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {documents.map(doc => (
-                            <tr key={doc.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '15px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                        <FileText size={18} color="#6366f1" />
-                                        <span style={{ fontWeight: 600, fontSize: '14px' }}>{doc.name}</span>
-                                    </div>
-                                </td>
-                                <td style={{ padding: '15px' }}>{doc.type}</td>
-                                <td style={{ padding: '15px', color: '#64748b' }}>{doc.size}</td>
-                                <td style={{ padding: '15px', color: '#64748b' }}>{doc.date}</td>
-                                <td style={{ padding: '15px' }}>
-                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                        <button title="Download" style={{ background: '#eff6ff', border: 'none', padding: '6px', borderRadius: '6px', color: '#3b82f6', cursor: 'pointer' }}><Download size={16} /></button>
-                                        <button title="Delete" style={{ background: '#fef2f2', border: 'none', padding: '6px', borderRadius: '6px', color: '#ef4444', cursor: 'pointer' }}><AlertCircle size={16} /></button>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-};
-
-const HRReportsSection = () => {
-    return (
-        <div className="animations-fade-in">
-            <div className="hr-reports-grid" style={{ gap: '20px', marginBottom: '25px' }}>
-                <ReportCard title="Employee Retention" value="94%" trend="+2% vs LY" color="#6366f1" />
-                <ReportCard title="Avg. Hiring Time" value="18 Days" trend="-3 days" color="#10b981" />
-                <ReportCard title="Monthly HR Spend" value="$245k" trend="Within budget" color="#f59e0b" />
-            </div>
-
-            <div className="hr-secondary-grid" style={{ gap: '25px' }}>
-                <div className="portal-content-card" style={{ padding: '25px' }}>
-                    <h3 style={{ margin: '0 0 20px 0', fontSize: '1.1rem' }}>Available Reports</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        <ReportLink title="Headcount Report" description="Staff distribution by department and role" />
-                        <ReportLink title="Attendance Summary" description="Monthly attendance and punctuality trends" />
-                        <ReportLink title="Payroll Expense Report" description="Total salary and tax breakdown" />
-                        <ReportLink title="Leave Utilization" description="Staff leave usage and balances" />
-                    </div>
-                </div>
-                <div className="portal-content-card" style={{ padding: '25px', background: '#f8fafc', border: 'none' }}>
-                    <h3 style={{ margin: '0 0 15px 0', fontSize: '1.1rem' }}>Quick Insights</h3>
-                    <p style={{ fontSize: '14px', color: '#64748b', lineHeight: 1.6 }}>
-                        The sales department currently has the highest turnover rate (5%). Consider reviewing the compensation package for this department.
-                        Attendance in the development team has increased by 4% after the new "Flexible Friday" policy.
-                    </p>
-                    <button className="btn-primary" style={{ marginTop: '20px', width: '100%', padding: '12px', borderRadius: '10px' }}>Generate Annual Insight Report</button>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-const ReportCard = ({ title, value, trend, color }) => (
-    <div className="portal-content-card" style={{ padding: '20px', borderLeft: `4px solid ${color}` }}>
-        <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>{title}</span>
-        <h3 style={{ margin: '5px 0', fontSize: '1.5rem', color: '#1e293b' }}>{value}</h3>
-        <p style={{ fontSize: '12px', color: '#10b981', margin: 0, fontWeight: 700 }}>{trend}</p>
-    </div>
-);
-
-const ReportLink = ({ title, description }) => (
-    <div style={{
-        padding: '15px', borderRadius: '12px', border: '1px solid #f1f5f9',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        cursor: 'pointer', transition: 'all 0.2s'
-    }} className="hover-bg-light">
-        <div>
-            <div style={{ fontWeight: 600, fontSize: '14px' }}>{title}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>{description}</div>
-        </div>
-        <ChevronRight size={18} color="#94a3b8" />
-    </div>
-);
-
-const DepartmentsManagementSection = ({ departments, userRole }) => {
-    return (
-        <div className="animations-fade-in">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                <h3 style={{ margin: 0 }}>Company Departments</h3>
-                {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                    <button className="btn-primary" style={{ padding: '10px 20px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Plus size={18} /> Add Department
+            {toast && (
+                <div className={`hr-banner ${toast.type === 'error' ? 'hr-banner-error' : 'hr-banner-success'}`}>
+                    <span>{toast.message}</span>
+                    <button type="button" onClick={() => setToast(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+                        <X size={16} />
                     </button>
-                )}
-            </div>
+                </div>
+            )}
 
-            <div className="hr-reports-grid" style={{ gap: '20px' }}>
-                {departments.map((dept) => (
-                    <div key={dept.id} className="portal-content-card" style={{ padding: '25px', position: 'relative' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px' }}>
-                            <div style={{ width: '45px', height: '45px', borderRadius: '12px', background: '#eff6ff', color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <Building size={24} />
+            {/* VIEW 1: DASHBOARD OVERVIEW */}
+            {activeView === 'dashboard' && (
+                <>
+                    <div className="hr-kpi-grid">
+                        <div className="hr-kpi-card">
+                            <div>
+                                <div className="hr-kpi-label">Total Staff</div>
+                                <div className="hr-kpi-value">{metrics.total}</div>
+                                <div className="hr-kpi-sub">{metrics.active} active employees</div>
                             </div>
-                            <button style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><MoreVertical size={18} /></button>
+                            <div className="hr-kpi-icon"><Users size={18} /></div>
                         </div>
-                        <h4 style={{ margin: '0 0 5px 0', fontSize: '1.1rem' }}>{dept.name}</h4>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#64748b', marginBottom: '15px' }}>
-                            <Users size={14} />
-                            <span>{dept.staff} Members</span>
-                            <span style={{ margin: '0 5px' }}>•</span>
-                            <span>Head: {dept.head}</span>
-                        </div>
-
-                        <div style={{ padding: '15px', background: '#f8fafc', borderRadius: '10px', marginBottom: '15px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '8px' }}>
-                                <span style={{ color: '#64748b' }}>Budget Utilization</span>
-                                <span style={{ fontWeight: 700 }}>65%</span>
+                        <div className="hr-kpi-card">
+                            <div>
+                                <div className="hr-kpi-label">Departments</div>
+                                <div className="hr-kpi-value">{departments.length}</div>
+                                <div className="hr-kpi-sub">Active operational units</div>
                             </div>
-                            <div style={{ height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                                <div style={{ width: '65%', height: '100%', background: '#6366f1', borderRadius: '3px' }} />
-                            </div>
+                            <div className="hr-kpi-icon hr-kpi-icon-orange"><Building2 size={18} /></div>
                         </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '12px', color: '#94a3b8' }}>Annual Budget: <strong>{dept.budget}</strong></span>
-                            <button className="btn-text" style={{ fontSize: '12px', padding: '5px 10px' }}>View Team <ChevronRight size={14} /></button>
+                        <div className="hr-kpi-card">
+                            <div>
+                                <div className="hr-kpi-label">Pending Leaves</div>
+                                <div className="hr-kpi-value">{metrics.pendingLeaves}</div>
+                                <div className="hr-kpi-sub">Awaiting HR/Lead review</div>
+                            </div>
+                            <div className="hr-kpi-icon hr-kpi-icon-amber"><Calendar size={18} /></div>
+                        </div>
+                        <div className="hr-kpi-card">
+                            <div>
+                                <div className="hr-kpi-label">{perms.canViewPayroll ? 'Est. Monthly Net' : 'Avg Attendance Rate'}</div>
+                                <div className="hr-kpi-value">
+                                    {perms.canViewPayroll ? formatKes(metrics.totalNetPayroll) : `${attendanceAnalysis.avgAttendanceRate}%`}
+                                </div>
+                                <div className="hr-kpi-sub">
+                                    {perms.canViewPayroll
+                                        ? `Avg attendance: ${attendanceAnalysis.avgAttendanceRate}%`
+                                        : `${attendanceAnalysis.workingDaysToDate} working days this month`}
+                                </div>
+                            </div>
+                            <div className="hr-kpi-icon hr-kpi-icon-emerald">
+                                {perms.canViewPayroll ? <DollarSign size={18} /> : <Clock size={18} />}
+                            </div>
                         </div>
                     </div>
-                ))}
 
-                {(userRole === 'Admin' || userRole === 'HR Manager') && (
-                    <div style={{
-                        border: '2px dashed #e2e8f0', borderRadius: '15px', padding: '25px',
-                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                        color: '#94a3b8', cursor: 'pointer', transition: 'all 0.3s'
-                    }} className="hover-bg-light">
-                        <Plus size={30} style={{ marginBottom: '10px' }} />
-                        <span style={{ fontWeight: 600 }}>Create New Department</span>
+                    <div className="hr-grid-2">
+                        <div className="hr-card">
+                            <h3 style={{ margin: '0 0 14px', fontSize: 15, color: '#06272e' }}>Headcount by Department</h3>
+                            {metrics.deptChart.length === 0 ? (
+                                <div className="hr-empty">No staff records synced yet. Add your first employee to see live headcount charts.</div>
+                            ) : (
+                                <div style={{ width: '100%', height: 240 }}>
+                                    <ResponsiveContainer>
+                                        <BarChart data={metrics.deptChart}>
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                                            <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                                            <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                                            <Tooltip />
+                                            <Bar dataKey="staff" fill="#06272e" radius={[6, 6, 0, 0]} />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="hr-card">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                                <h3 style={{ margin: 0, fontSize: 15, color: '#06272e' }}>Quick Navigation</h3>
+                                {perms.canExport && (
+                                    <button type="button" className="hr-btn hr-btn-outline" style={{ padding: '6px 10px', fontSize: 12 }} onClick={handleExportEmployeesCsv}>
+                                        <Download size={13} /> Export Staff CSV
+                                    </button>
+                                )}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                                {[
+                                    { label: 'Staff Directory', view: 'employees', icon: Users },
+                                    { label: 'Attendance', view: 'attendance', icon: Clock },
+                                    { label: 'Leave Tracking', view: 'leave', icon: Calendar },
+                                    ...(perms.canViewPayroll ? [{ label: 'KES Payroll', view: 'payroll', icon: DollarSign }] : [])
+                                ].map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <button
+                                            key={item.view}
+                                            type="button"
+                                            className="hr-btn hr-btn-outline"
+                                            style={{ justifyContent: 'flex-start', padding: '12px 14px' }}
+                                            onClick={() => setSearchParams({ view: item.view })}
+                                        >
+                                            <Icon size={15} color="#e6511e" /> {item.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
                     </div>
-                )}
-            </div>
+                </>
+            )}
+
+            {/* VIEW 2: EMPLOYEES DIRECTORY */}
+            {activeView === 'employees' && (
+                <>
+                    <div className="hr-toolbar">
+                        <div className="hr-search-wrap">
+                            <Search size={14} className="hr-search-icon" />
+                            <input
+                                type="text"
+                                className="hr-input"
+                                placeholder="Search by name, email, job title, or department..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
+                        </div>
+                        <select className="hr-select" style={{ width: 'auto' }} value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+                            <option value="All">All Departments</option>
+                            {metrics.deptNames.map((d) => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                        <select className="hr-select" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                            <option value="All">All Statuses</option>
+                            <option value="Active">Active</option>
+                            <option value="On Leave">On Leave</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                        <div style={{ display: 'inline-flex', gap: 4 }}>
+                            <button type="button" className={`hr-btn ${dirLayout === 'table' ? 'hr-btn-teal' : 'hr-btn-outline'}`} style={{ padding: '8px 10px' }} onClick={() => setDirLayout('table')} aria-label="Table view">
+                                <List size={14} />
+                            </button>
+                            <button type="button" className={`hr-btn ${dirLayout === 'cards' ? 'hr-btn-teal' : 'hr-btn-outline'}`} style={{ padding: '8px 10px' }} onClick={() => setDirLayout('cards')} aria-label="Card view">
+                                <LayoutGrid size={14} />
+                            </button>
+                        </div>
+                        {perms.canExport && (
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={handleExportEmployeesCsv}>
+                                <Download size={14} /> CSV
+                            </button>
+                        )}
+                    </div>
+
+                    {filteredEmployees.length === 0 ? (
+                        <div className="hr-card hr-empty">
+                            <Users size={30} color="#94a3b8" />
+                            <h4 style={{ margin: '10px 0 4px', color: '#0f172a' }}>No staff records found</h4>
+                            <p style={{ margin: 0, fontSize: 13 }}>
+                                {scopedEmployees.length === 0
+                                    ? 'Click "Add Employee" to onboard staff directly into /api/v1/hr/employees/.'
+                                    : 'Try adjusting your search or department filters.'}
+                            </p>
+                        </div>
+                    ) : dirLayout === 'table' ? (
+                        <div className="hr-panel">
+                            <div className="hr-table-scroll">
+                                <table className="hr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Employee</th>
+                                            <th>Role &amp; Department</th>
+                                            <th>Contact</th>
+                                            {perms.canViewPayroll && <th>Basic Salary</th>}
+                                            <th>Status</th>
+                                            <th style={{ textAlign: 'right' }}>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredEmployees.map((emp) => {
+                                            const name = getEmployeeName(emp);
+                                            const status = emp.status || (emp.is_active === false ? 'Inactive' : 'Active');
+                                            return (
+                                                <tr key={emp.id}>
+                                                    <td>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                            <div className="hr-avatar">{initialsOf(name)}</div>
+                                                            <div>
+                                                                <div style={{ fontWeight: 700, color: '#0f172a' }}>{name}</div>
+                                                                <div style={{ fontSize: 11.5, color: '#64748b' }}>ID #{emp.id}</div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div style={{ fontWeight: 600 }}>{emp.job_title || emp.role || 'Staff'}</div>
+                                                        <div style={{ fontSize: 12, color: '#64748b' }}>{getEmployeeDepartment(emp)}</div>
+                                                    </td>
+                                                    <td>
+                                                        <div>{emp.email || '—'}</div>
+                                                        <div style={{ fontSize: 12, color: '#64748b' }}>{emp.phone || emp.phone_number || '—'}</div>
+                                                    </td>
+                                                    {perms.canViewPayroll && (
+                                                        <td style={{ fontWeight: 700, color: '#06272e' }}>
+                                                            {formatKes(emp.basic_salary || emp.salary || 0)}
+                                                        </td>
+                                                    )}
+                                                    <td>
+                                                        <span className={`hr-status hr-status-${status.toLowerCase().replace(/\s+/g, '_')}`}>
+                                                            {status}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ textAlign: 'right' }}>
+                                                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                                                            <button type="button" className="hr-btn hr-btn-outline" style={{ padding: '6px 9px' }} onClick={() => setViewingEmp(emp)} title="View profile">
+                                                                <Eye size={13} />
+                                                            </button>
+                                                            {perms.canEditEmployee && (
+                                                                <button type="button" className="hr-btn hr-btn-outline" style={{ padding: '6px 9px' }} onClick={() => openEditEmployee(emp)} title="Edit">
+                                                                    <Edit3 size={13} />
+                                                                </button>
+                                                            )}
+                                                            {perms.canDeleteEmployee && (
+                                                                <button type="button" className="hr-btn hr-btn-danger-soft" style={{ padding: '6px 9px' }} onClick={() => handleDeleteEmployee(emp)} title="Delete">
+                                                                    <Trash2 size={13} />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="hr-grid-3">
+                            {filteredEmployees.map((emp) => {
+                                const name = getEmployeeName(emp);
+                                const status = emp.status || 'Active';
+                                return (
+                                    <div key={emp.id} className="hr-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                <div className="hr-avatar">{initialsOf(name)}</div>
+                                                <div>
+                                                    <div style={{ fontWeight: 700 }}>{name}</div>
+                                                    <div style={{ fontSize: 12, color: '#64748b' }}>{emp.job_title || emp.role || 'Staff'}</div>
+                                                </div>
+                                            </div>
+                                            <span className={`hr-status hr-status-${status.toLowerCase().replace(/\s+/g, '_')}`}>{status}</span>
+                                        </div>
+                                        <div style={{ fontSize: 12.5, color: '#475569' }}>
+                                            <div><strong>Dept:</strong> {getEmployeeDepartment(emp)}</div>
+                                            <div><strong>Email:</strong> {emp.email || '—'}</div>
+                                        </div>
+                                        <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                                            <button type="button" className="hr-btn hr-btn-outline" style={{ flex: 1, justifyContent: 'center', padding: '7px 10px', fontSize: 12 }} onClick={() => setViewingEmp(emp)}>
+                                                View Profile
+                                            </button>
+                                            {perms.canEditEmployee && (
+                                                <button type="button" className="hr-btn hr-btn-teal" style={{ padding: '7px 10px', fontSize: 12 }} onClick={() => openEditEmployee(emp)}>
+                                                    Edit
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </>
+            )}
+
+            {/* VIEW 3: DEPARTMENTS */}
+            {activeView === 'departments' && (
+                <div className="hr-grid-3">
+                    {departments.length === 0 ? (
+                        <div className="hr-card hr-empty" style={{ gridColumn: '1 / -1' }}>
+                            No departments yet. Create a department to organize staff and budgets.
+                        </div>
+                    ) : (
+                        departments.map((d) => (
+                            <div key={d.id || d.name} className="hr-card">
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                                    <strong style={{ fontSize: 15, color: '#06272e' }}>{d.name}</strong>
+                                    <span className="hr-status hr-status-active">{d.staffCount ?? d.staff_count ?? 0} Staff</span>
+                                </div>
+                                <div style={{ fontSize: 13, color: '#475569', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                    <div><strong>Lead:</strong> {d.head || d.manager_name || 'Unassigned'}</div>
+                                    {perms.canViewPayroll && (
+                                        <div><strong>Annual Budget:</strong> {formatKes(d.budget_kes || d.budget || 0)}</div>
+                                    )}
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+            )}
+
+            {/* VIEW 4: ATTENDANCE */}
+            {activeView === 'attendance' && (
+                <>
+                    {/* Per-Staff Monthly Attendance Percentage Analysis */}
+                    <div className="hr-panel">
+                        <div className="hr-panel-head">
+                            <div>
+                                <strong style={{ color: '#06272e' }}>Per-Staff Attendance Percentage (Current Month)</strong>
+                                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                                    Calculated over {attendanceAnalysis.workingDaysToDate} working days elapsed · Team average:{' '}
+                                    <strong style={{ color: '#06272e' }}>{attendanceAnalysis.avgAttendanceRate}%</strong>
+                                </div>
+                            </div>
+                            {perms.canExport && attendanceAnalysis.perStaff.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="hr-btn hr-btn-outline"
+                                    style={{ padding: '6px 12px', fontSize: 12 }}
+                                    onClick={handleExportAttendanceCsv}
+                                >
+                                    <Download size={13} /> Export Attendance % CSV
+                                </button>
+                            )}
+                        </div>
+                        {attendanceAnalysis.perStaff.length === 0 ? (
+                            <div className="hr-empty">
+                                No staff attendance records yet. Clock in from the Dashboard or above to start calculating per-staff rates.
+                            </div>
+                        ) : (
+                            <div className="hr-table-scroll">
+                                <table className="hr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Staff Member</th>
+                                            <th>Attended / Working Days</th>
+                                            <th>On Time / Late / Absent</th>
+                                            <th>Punctuality</th>
+                                            <th style={{ minWidth: 190 }}>Attendance Rate (%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {attendanceAnalysis.perStaff.map((st) => {
+                                            const barColor =
+                                                st.attendanceRate >= 85
+                                                    ? '#10b981'
+                                                    : st.attendanceRate >= 65
+                                                        ? '#f59e0b'
+                                                        : '#e6511e';
+                                            return (
+                                                <tr key={st.key}>
+                                                    <td>
+                                                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{st.name}</div>
+                                                        <div style={{ fontSize: 12, color: '#64748b' }}>{st.department}</div>
+                                                    </td>
+                                                    <td style={{ fontWeight: 600 }}>
+                                                        {st.attendedDays} / {st.workingDaysToDate} days
+                                                    </td>
+                                                    <td style={{ fontSize: 12.5, color: '#475569' }}>
+                                                        <span style={{ color: '#047857', fontWeight: 600 }}>{st.onTimeDays} on time</span>
+                                                        {' · '}
+                                                        <span style={{ color: '#c2410c', fontWeight: 600 }}>{st.lateDays} late</span>
+                                                        {' · '}
+                                                        <span style={{ color: '#64748b' }}>{st.absentDays} absent</span>
+                                                    </td>
+                                                    <td style={{ fontWeight: 600 }}>{st.punctualityRate}%</td>
+                                                    <td>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                            <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                                                                <div style={{ width: `${st.attendanceRate}%`, height: '100%', background: barColor, borderRadius: 999 }} />
+                                                            </div>
+                                                            <strong style={{ minWidth: 38, textAlign: 'right', color: barColor }}>
+                                                                {st.attendanceRate}%
+                                                            </strong>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Raw Daily Clock-In / Clock-Out Log */}
+                    <div className="hr-panel">
+                        <div className="hr-panel-head">
+                            <strong style={{ color: '#06272e' }}>Daily Attendance Log (EAT)</strong>
+                            <span style={{ fontSize: 12.5, color: '#64748b' }}>{attendance.length} records</span>
+                        </div>
+                        {attendance.length === 0 ? (
+                            <div className="hr-empty">No attendance logs yet. Use <strong>Clock In</strong> above to start today&apos;s shift.</div>
+                        ) : (
+                            <div className="hr-table-scroll">
+                                <table className="hr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Staff Member</th>
+                                            <th>Date</th>
+                                            <th>Check In</th>
+                                            <th>Check Out</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {attendance.map((row) => (
+                                            <tr key={row.id}>
+                                                <td style={{ fontWeight: 600 }}>{row.employee_name || 'Staff'}</td>
+                                                <td>{row.date}</td>
+                                                <td>{row.check_in || '—'}</td>
+                                                <td>{row.check_out || '—'}</td>
+                                                <td>
+                                                    <span className={`hr-status hr-status-${String(row.status || 'present').toLowerCase()}`}>
+                                                        {row.status || 'Present'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                </>
+            )}
+
+            {/* VIEW 5: LEAVE TRACKING */}
+            {activeView === 'leave' && (
+                <div className="hr-panel">
+                    <div className="hr-panel-head">
+                        <strong style={{ color: '#06272e' }}>Leave Requests &amp; Approvals</strong>
+                        <button type="button" className="hr-btn hr-btn-outline" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setLeaveModalOpen(true)}>
+                            <Calendar size={13} /> New Request
+                        </button>
+                    </div>
+                    {leaves.length === 0 ? (
+                        <div className="hr-empty">No leave requests submitted yet.</div>
+                    ) : (
+                        <div className="hr-table-scroll">
+                            <table className="hr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Employee</th>
+                                        <th>Leave Type</th>
+                                        <th>Dates</th>
+                                        <th>Reason</th>
+                                        <th>Status</th>
+                                        {perms.canApproveLeave && <th style={{ textAlign: 'right' }}>Decision</th>}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {leaves.map((lv) => (
+                                        <tr key={lv.id}>
+                                            <td style={{ fontWeight: 600 }}>{lv.employee_name}</td>
+                                            <td>{lv.leave_type}</td>
+                                            <td style={{ whiteSpace: 'nowrap' }}>{lv.start_date} → {lv.end_date}</td>
+                                            <td>{lv.reason || '—'}</td>
+                                            <td>
+                                                <span className={`hr-status hr-status-${String(lv.status || 'pending').toLowerCase()}`}>
+                                                    {lv.status || 'Pending'}
+                                                </span>
+                                            </td>
+                                            {perms.canApproveLeave && (
+                                                <td style={{ textAlign: 'right' }}>
+                                                    {String(lv.status || '').toLowerCase() === 'pending' ? (
+                                                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                                                            <button type="button" className="hr-btn hr-btn-teal" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => handleLeaveDecision(lv, 'Approved')}>
+                                                                <CheckCircle2 size={12} /> Approve
+                                                            </button>
+                                                            <button type="button" className="hr-btn hr-btn-danger-soft" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => handleLeaveDecision(lv, 'Rejected')}>
+                                                                <XCircle size={12} /> Reject
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <span style={{ fontSize: 12, color: '#94a3b8' }}>Finalized</span>
+                                                    )}
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* VIEW 6: STATUTORY PAYROLL (KES — PERMISSION GATED) */}
+            {activeView === 'payroll' && (
+                !perms.canViewPayroll ? renderRestricted('Statutory Payroll') : (
+                    <div className="hr-panel">
+                        <div className="hr-panel-head">
+                            <div>
+                                <strong style={{ color: '#06272e' }}>Kenya Statutory Payroll Register (KES)</strong>
+                                <div style={{ fontSize: 12, color: '#64748b' }}>Includes PAYE, NSSF Tier I+II, SHA/SHIF (2.75%), and Housing Levy (1.5%).</div>
+                            </div>
+                        </div>
+                        {payrollRows.length === 0 ? (
+                            <div className="hr-empty">No employees with salary records found. Add employees with basic salary to compute payroll.</div>
+                        ) : (
+                            <div className="hr-table-scroll">
+                                <table className="hr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Employee</th>
+                                            <th>Period</th>
+                                            <th>Gross (KES)</th>
+                                            <th>PAYE</th>
+                                            <th>NSSF / SHA / Levy</th>
+                                            <th>Net Pay (KES)</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {payrollRows.map((row) => (
+                                            <tr key={row.id}>
+                                                <td>
+                                                    <div style={{ fontWeight: 700 }}>{row.employee_name}</div>
+                                                    <div style={{ fontSize: 11.5, color: '#64748b' }}>PIN: {row.kra_pin || '—'}</div>
+                                                </td>
+                                                <td>{row.period}</td>
+                                                <td style={{ fontWeight: 600 }}>{formatKes(row.gross)}</td>
+                                                <td>{formatKes(row.paye)}</td>
+                                                <td style={{ fontSize: 12, color: '#475569' }}>
+                                                    {formatKes((row.nssf || 0) + (row.sha || 0) + (row.housingLevy || 0))}
+                                                </td>
+                                                <td style={{ fontWeight: 800, color: '#06272e' }}>{formatKes(row.netPay)}</td>
+                                                <td>
+                                                    <span className={`hr-status hr-status-${String(row.status || 'draft').toLowerCase()}`}>
+                                                        {row.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                )
+            )}
+
+            {/* VIEW 7: PERFORMANCE */}
+            {activeView === 'performance' && (
+                <div className="hr-panel">
+                    <div className="hr-panel-head">
+                        <strong style={{ color: '#06272e' }}>Staff Performance Reviews</strong>
+                        {perms.canEditEmployee && (
+                            <button type="button" className="hr-btn hr-btn-primary" style={{ padding: '7px 12px', fontSize: 12.5 }} onClick={() => setReviewModalOpen(true)}>
+                                <TrendingUp size={13} /> Log Appraisal
+                            </button>
+                        )}
+                    </div>
+                    {reviews.length === 0 ? (
+                        <div className="hr-empty">No performance appraisals logged yet.</div>
+                    ) : (
+                        <div className="hr-table-scroll">
+                            <table className="hr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Employee</th>
+                                        <th>Review Cycle</th>
+                                        <th>Rating</th>
+                                        <th>Manager Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {reviews.map((r) => (
+                                        <tr key={r.id}>
+                                            <td style={{ fontWeight: 700 }}>{r.employee_name}</td>
+                                            <td>{r.period}</td>
+                                            <td><span className="hr-status hr-status-active">{r.rating} / 5.0</span></td>
+                                            <td>{r.notes || '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* VIEW 8: HR DOCUMENTS */}
+            {activeView === 'documents' && (
+                <div className="hr-panel">
+                    <div className="hr-panel-head">
+                        <strong style={{ color: '#06272e' }}>HR Contracts &amp; Policy Repository</strong>
+                        {perms.canManageDocuments && (
+                            <button type="button" className="hr-btn hr-btn-primary" style={{ padding: '7px 12px', fontSize: 12.5 }} onClick={() => setDocModalOpen(true)}>
+                                <Upload size={13} /> Upload Document
+                            </button>
+                        )}
+                    </div>
+                    {hrDocs.length === 0 ? (
+                        <div className="hr-empty">No HR policies or contracts uploaded yet.</div>
+                    ) : (
+                        <div className="hr-table-scroll">
+                            <table className="hr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Document Title</th>
+                                        <th>Category</th>
+                                        <th>File</th>
+                                        <th>Uploaded</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {hrDocs.map((doc) => (
+                                        <tr key={doc.id}>
+                                            <td style={{ fontWeight: 600 }}><FileText size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />{doc.title}</td>
+                                            <td>{doc.category}</td>
+                                            <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{doc.file_name || 'file.pdf'}</td>
+                                            <td>{doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString('en-KE') : '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* VIEW 9: HR REPORTS (PERMISSION GATED) */}
+            {activeView === 'reports' && (
+                !perms.canViewReports ? renderRestricted('HR Reports') : (
+                    <div className="hr-grid-2">
+                        <div className="hr-card">
+                            <h3 style={{ margin: '0 0 8px', color: '#06272e', fontSize: 15 }}>Workforce Directory Export</h3>
+                            <p style={{ margin: '0 0 16px', fontSize: 13, color: '#64748b' }}>
+                                Export all {scopedEmployees.length} scoped employees with roles, departments, and contact details.
+                            </p>
+                            <button type="button" className="hr-btn hr-btn-primary" onClick={handleExportEmployeesCsv}>
+                                <Download size={14} /> Download Staff CSV
+                            </button>
+                        </div>
+                        <div className="hr-card">
+                            <h3 style={{ margin: '0 0 8px', color: '#06272e', fontSize: 15 }}>Compliance Summary</h3>
+                            <p style={{ margin: 0, fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+                                <strong>Active Employees:</strong> {metrics.active} / {metrics.total}<br />
+                                <strong>Pending Leave Requests:</strong> {metrics.pendingLeaves}<br />
+                                <strong>Departments Tracked:</strong> {departments.length}
+                            </p>
+                        </div>
+                    </div>
+                )
+            )}
+
+            {/* ADD / EDIT EMPLOYEE MODAL */}
+            {empModalOpen && (
+                <div className="hr-backdrop" onClick={() => setEmpModalOpen(false)}>
+                    <form className="hr-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveEmployee}>
+                        <div className="hr-modal-head">
+                            <strong>{editingEmp ? 'Edit Employee Profile' : 'Onboard New Employee'}</strong>
+                            <button type="button" onClick={() => setEmpModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                                <X size={17} />
+                            </button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-grid-2">
+                                <div className="hr-field">
+                                    <label>First Name *</label>
+                                    <input className="hr-input" required value={empForm.first_name} onChange={(e) => setEmpForm((f) => ({ ...f, first_name: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Last Name *</label>
+                                    <input className="hr-input" required value={empForm.last_name} onChange={(e) => setEmpForm((f) => ({ ...f, last_name: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Work Email *</label>
+                                    <input type="email" className="hr-input" required value={empForm.email} onChange={(e) => setEmpForm((f) => ({ ...f, email: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Phone Number</label>
+                                    <input className="hr-input" placeholder="+254 7..." value={empForm.phone} onChange={(e) => setEmpForm((f) => ({ ...f, phone: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Job Title *</label>
+                                    <input className="hr-input" required value={empForm.job_title} onChange={(e) => setEmpForm((f) => ({ ...f, job_title: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Department</label>
+                                    <input className="hr-input" value={empForm.department} onChange={(e) => setEmpForm((f) => ({ ...f, department: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Basic Salary (KES)</label>
+                                    <input type="number" className="hr-input" value={empForm.basic_salary} onChange={(e) => setEmpForm((f) => ({ ...f, basic_salary: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>Status</label>
+                                    <select className="hr-select" value={empForm.status} onChange={(e) => setEmpForm((f) => ({ ...f, status: e.target.value }))}>
+                                        <option value="Active">Active</option>
+                                        <option value="On Leave">On Leave</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                </div>
+                                <div className="hr-field">
+                                    <label>KRA PIN</label>
+                                    <input className="hr-input" placeholder="A00..." value={empForm.kra_pin} onChange={(e) => setEmpForm((f) => ({ ...f, kra_pin: e.target.value }))} />
+                                </div>
+                                <div className="hr-field">
+                                    <label>SHA / NSSF No.</label>
+                                    <input className="hr-input" value={empForm.sha_number} onChange={(e) => setEmpForm((f) => ({ ...f, sha_number: e.target.value }))} />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setEmpModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="hr-btn hr-btn-primary" disabled={savingEmp}>
+                                {savingEmp ? 'Saving...' : (editingEmp ? 'Update Employee' : 'Save Employee')}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* VIEW EMPLOYEE PROFILE DRAWER */}
+            {viewingEmp && (
+                <div className="hr-backdrop hr-backdrop-drawer" onClick={() => setViewingEmp(null)}>
+                    <div className="hr-drawer" onClick={(e) => e.stopPropagation()}>
+                        <div className="hr-modal-head">
+                            <div>
+                                <div style={{ fontSize: 11, color: '#ff9c7a', fontWeight: 700, textTransform: 'uppercase' }}>
+                                    {getEmployeeDepartment(viewingEmp)}
+                                </div>
+                                <strong style={{ fontSize: 16 }}>{getEmployeeName(viewingEmp)}</strong>
+                            </div>
+                            <button type="button" onClick={() => setViewingEmp(null)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-card" style={{ background: '#f8fafc' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 13 }}>
+                                    <div><div style={{ color: '#64748b', fontSize: 11 }}>Role</div><strong>{viewingEmp.job_title || viewingEmp.role || 'Staff'}</strong></div>
+                                    <div><div style={{ color: '#64748b', fontSize: 11 }}>Status</div><strong>{viewingEmp.status || 'Active'}</strong></div>
+                                    <div><div style={{ color: '#64748b', fontSize: 11 }}>Email</div><strong>{viewingEmp.email || '—'}</strong></div>
+                                    <div><div style={{ color: '#64748b', fontSize: 11 }}>Phone</div><strong>{viewingEmp.phone || viewingEmp.phone_number || '—'}</strong></div>
+                                    <div><div style={{ color: '#64748b', fontSize: 11 }}>KRA PIN</div><strong>{viewingEmp.kra_pin || '—'}</strong></div>
+                                    {perms.canViewPayroll && (
+                                        <div><div style={{ color: '#64748b', fontSize: 11 }}>Basic Salary</div><strong>{formatKes(viewingEmp.basic_salary || viewingEmp.salary || 0)}</strong></div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            {perms.canEditEmployee && (
+                                <button type="button" className="hr-btn hr-btn-primary" onClick={() => { const e = viewingEmp; setViewingEmp(null); openEditEmployee(e); }}>
+                                    <Edit3 size={14} /> Edit Profile
+                                </button>
+                            )}
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setViewingEmp(null)}>Close</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ADD DEPARTMENT MODAL */}
+            {deptModalOpen && (
+                <div className="hr-backdrop" onClick={() => setDeptModalOpen(false)}>
+                    <form className="hr-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveDepartment}>
+                        <div className="hr-modal-head">
+                            <strong>Create Department</strong>
+                            <button type="button" onClick={() => setDeptModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={17} /></button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-field"><label>Department Name *</label><input className="hr-input" required value={deptForm.name} onChange={(e) => setDeptForm((f) => ({ ...f, name: e.target.value }))} /></div>
+                            <div className="hr-field"><label>Department Lead</label><input className="hr-input" value={deptForm.head} onChange={(e) => setDeptForm((f) => ({ ...f, head: e.target.value }))} /></div>
+                            <div className="hr-field"><label>Annual Budget (KES)</label><input type="number" className="hr-input" value={deptForm.budget_kes} onChange={(e) => setDeptForm((f) => ({ ...f, budget_kes: e.target.value }))} /></div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setDeptModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="hr-btn hr-btn-primary">Save Department</button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* LEAVE REQUEST MODAL */}
+            {leaveModalOpen && (
+                <div className="hr-backdrop" onClick={() => setLeaveModalOpen(false)}>
+                    <form className="hr-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmitLeave}>
+                        <div className="hr-modal-head">
+                            <strong>Submit Leave Request</strong>
+                            <button type="button" onClick={() => setLeaveModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={17} /></button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-field">
+                                <label>Leave Type</label>
+                                <select className="hr-select" value={leaveForm.leave_type} onChange={(e) => setLeaveForm((f) => ({ ...f, leave_type: e.target.value }))}>
+                                    <option value="Annual Leave">Annual Leave</option>
+                                    <option value="Sick Leave">Sick Leave</option>
+                                    <option value="Compassionate Leave">Compassionate Leave</option>
+                                    <option value="Maternity / Paternity">Maternity / Paternity</option>
+                                </select>
+                            </div>
+                            <div className="hr-grid-2">
+                                <div className="hr-field"><label>Start Date *</label><input type="date" className="hr-input" required value={leaveForm.start_date} onChange={(e) => setLeaveForm((f) => ({ ...f, start_date: e.target.value }))} /></div>
+                                <div className="hr-field"><label>End Date *</label><input type="date" className="hr-input" required value={leaveForm.end_date} onChange={(e) => setLeaveForm((f) => ({ ...f, end_date: e.target.value }))} /></div>
+                            </div>
+                            <div className="hr-field"><label>Reason</label><input className="hr-input" value={leaveForm.reason} onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))} placeholder="Brief note for HR / Manager" /></div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setLeaveModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="hr-btn hr-btn-primary">Submit Request</button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* PERFORMANCE REVIEW MODAL */}
+            {reviewModalOpen && (
+                <div className="hr-backdrop" onClick={() => setReviewModalOpen(false)}>
+                    <form className="hr-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleAddReview}>
+                        <div className="hr-modal-head">
+                            <strong>Log Performance Appraisal</strong>
+                            <button type="button" onClick={() => setReviewModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={17} /></button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-field"><label>Employee Name *</label><input className="hr-input" required value={reviewForm.employee_name} onChange={(e) => setReviewForm((f) => ({ ...f, employee_name: e.target.value }))} /></div>
+                            <div className="hr-grid-2">
+                                <div className="hr-field"><label>Cycle</label><input className="hr-input" value={reviewForm.period} onChange={(e) => setReviewForm((f) => ({ ...f, period: e.target.value }))} /></div>
+                                <div className="hr-field"><label>Rating (1.0 - 5.0)</label><input type="number" step="0.1" min="1" max="5" className="hr-input" value={reviewForm.rating} onChange={(e) => setReviewForm((f) => ({ ...f, rating: e.target.value }))} /></div>
+                            </div>
+                            <div className="hr-field"><label>Notes</label><input className="hr-input" value={reviewForm.notes} onChange={(e) => setReviewForm((f) => ({ ...f, notes: e.target.value }))} /></div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setReviewModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="hr-btn hr-btn-primary">Save Appraisal</button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* UPLOAD HR DOCUMENT MODAL */}
+            {docModalOpen && (
+                <div className="hr-backdrop" onClick={() => setDocModalOpen(false)}>
+                    <form className="hr-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleUploadDoc}>
+                        <div className="hr-modal-head">
+                            <strong>Upload HR Document</strong>
+                            <button type="button" onClick={() => setDocModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={17} /></button>
+                        </div>
+                        <div className="hr-modal-body">
+                            <div className="hr-field"><label>Document Title *</label><input className="hr-input" required value={docForm.title} onChange={(e) => setDocForm((f) => ({ ...f, title: e.target.value }))} /></div>
+                            <div className="hr-field">
+                                <label>Category</label>
+                                <select className="hr-select" value={docForm.category} onChange={(e) => setDocForm((f) => ({ ...f, category: e.target.value }))}>
+                                    <option value="Employment Contract">Employment Contract</option>
+                                    <option value="HR Policy">HR Policy</option>
+                                    <option value="Statutory Filing">Statutory Filing (KRA/NSSF/SHA)</option>
+                                </select>
+                            </div>
+                            <div className="hr-field"><label>File (PDF / DOCX)</label><input type="file" className="hr-input" onChange={(e) => setDocForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} /></div>
+                        </div>
+                        <div className="hr-modal-foot">
+                            <button type="button" className="hr-btn hr-btn-outline" onClick={() => setDocModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="hr-btn hr-btn-primary">Upload</button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </div>
     );
 };

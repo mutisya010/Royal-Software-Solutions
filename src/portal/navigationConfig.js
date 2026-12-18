@@ -12,6 +12,7 @@ import {
     FileText,
     Receipt,
     Wallet,
+    RefreshCw,
     History,
     Activity,
     PieChart as PieChartIcon,
@@ -130,7 +131,8 @@ export const MODULE_NAV_CONFIG = [
                     { label: 'Overview', view: 'dashboard', icon: LayoutDashboard },
                     { label: 'Invoices', view: 'invoices', icon: FileText },
                     { label: 'Payments Received', view: 'payments', icon: Wallet },
-                    { label: 'Expenses & Bills', view: 'expenses', icon: Receipt }
+                    { label: 'Expenses & Bills', view: 'expenses', icon: Receipt },
+                    { label: 'Reconciliation', view: 'reconciliation', icon: RefreshCw }
                 ]
             },
             {
@@ -170,10 +172,10 @@ export const MODULE_NAV_CONFIG = [
             {
                 title: 'COMPENSATION & REVIEWS',
                 items: [
-                    { label: 'Payroll', view: 'payroll', icon: DollarSign },
+                    { label: 'Payroll', view: 'payroll', icon: DollarSign, roles: ['Admin', 'HR', 'Finance'], permissions: ['hr.view_payroll', 'accounts.can_view_financials'] },
                     { label: 'Performance', view: 'performance', icon: TrendingUp },
                     { label: 'HR Documents', view: 'documents', icon: FileText },
-                    { label: 'HR Reports', view: 'reports', icon: PieChartIcon }
+                    { label: 'HR Reports', view: 'reports', icon: PieChartIcon, roles: ['Admin', 'HR'], permissions: ['hr.view_reports', 'hr.view_employee'] }
                 ]
             }
         ]
@@ -258,7 +260,7 @@ export const MODULE_NAV_CONFIG = [
         icon: Building,
         path: '/portal/admin/clients',
         roles: ['Admin', 'Sales', 'Support', 'Staff'],
-        permissions: ['crm.view_customer', 'crm.add_customer', 'crm.change_customer'],
+        permissions: ['crm.view_customer', 'crm.add_customer', 'crm.change_customer', 'crm.view_all_customers'],
         hasSubmenu: true,
         groups: [
             {
@@ -266,7 +268,13 @@ export const MODULE_NAV_CONFIG = [
                 items: [
                     { label: 'Overview', view: 'dashboard', icon: LayoutDashboard },
                     { label: 'Client Directory', view: 'list', icon: Users },
-                    { label: 'New Client Form', view: 'registration', icon: PlusCircle }
+                    {
+                        label: 'New Client Form',
+                        view: 'registration',
+                        icon: PlusCircle,
+                        roles: ['Admin', 'Sales'],
+                        permissions: ['crm.add_customer', 'clients_management.add_client']
+                    }
                 ]
             },
             {
@@ -274,7 +282,13 @@ export const MODULE_NAV_CONFIG = [
                 items: [
                     { label: 'Communications', view: 'communications', icon: MessageSquare },
                     { label: 'Documents', view: 'documents', icon: FileText },
-                    { label: 'Client Reports', view: 'reports', icon: PieChartIcon }
+                    {
+                        label: 'Client Reports',
+                        view: 'reports',
+                        icon: PieChartIcon,
+                        roles: ['Admin', 'Finance', 'Sales Manager'],
+                        permissions: ['crm.view_client_reports', 'accounts.can_view_financials']
+                    }
                 ]
             }
         ]
@@ -364,6 +378,16 @@ export const MODULE_NAV_CONFIG = [
                 ]
             }
         ]
+    },
+    {
+        id: 'audit-trail',
+        label: 'Audit Trail',
+        icon: Activity,
+        path: '/portal/admin/audit-trail',
+        // Scoped inside AuditTrailView: Admins/Auditors see Global, Managers see Company, Staff see My Activity
+        roles: [],
+        permissions: [],
+        hasSubmenu: false
     }
 ];
 

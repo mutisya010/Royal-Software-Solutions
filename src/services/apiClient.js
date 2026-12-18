@@ -435,21 +435,58 @@ export const apiClient = {
         }
     },
 
-    // HR Staff Management
+    // HR Staff Management (Full /api/v1/hr/ Backend Integration)
     hr: {
-        listEmployees: async () => {
-            const data = await apiClient.get('/api/v1/hr/employees/');
-            return data.results || data;
+        listEmployees: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/employees/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
         },
-        createEmployee: async (employeeData) => {
-            return apiClient.post('/api/v1/hr/employees/', employeeData);
+        getEmployee: async (id) => apiClient.get(`/api/v1/hr/employees/${id}/`),
+        createEmployee: async (employeeData) => apiClient.post('/api/v1/hr/employees/', employeeData),
+        updateEmployee: async (id, employeeData) => apiClient.put(`/api/v1/hr/employees/${id}/`, employeeData),
+        deleteEmployee: async (id) => apiClient.delete(`/api/v1/hr/employees/${id}/`),
+
+        listDepartments: async () => {
+            const data = await apiClient.get('/api/v1/hr/departments/');
+            return Array.isArray(data) ? data : (data?.results || []);
         },
-        updateEmployee: async (id, employeeData) => {
-            return apiClient.put(`/api/v1/hr/employees/${id}/`, employeeData);
+        createDepartment: async (payload) => apiClient.post('/api/v1/hr/departments/', payload),
+        updateDepartment: async (id, payload) => apiClient.patch(`/api/v1/hr/departments/${id}/`, payload),
+        deleteDepartment: async (id) => apiClient.delete(`/api/v1/hr/departments/${id}/`),
+
+        listAttendance: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/attendance/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
         },
-        deleteEmployee: async (id) => {
-            return apiClient.delete(`/api/v1/hr/employees/${id}/`);
-        }
+        clockIn: async (payload = {}) => apiClient.post('/api/v1/hr/attendance/clock-in/', payload),
+        clockOut: async (payload = {}) => apiClient.post('/api/v1/hr/attendance/clock-out/', payload),
+
+        listLeaves: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/leaves/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        createLeave: async (payload) => apiClient.post('/api/v1/hr/leaves/', payload),
+        approveLeave: async (id) => apiClient.post(`/api/v1/hr/leaves/${id}/approve/`, {}),
+        rejectLeave: async (id, reason = '') => apiClient.post(`/api/v1/hr/leaves/${id}/reject/`, { reason }),
+
+        listPayroll: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/payroll/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        runPayroll: async (payload) => apiClient.post('/api/v1/hr/payroll/run/', payload),
+
+        listPerformance: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/performance/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        createPerformance: async (payload) => apiClient.post('/api/v1/hr/performance/', payload),
+
+        listDocuments: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/hr/documents/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        uploadDocument: async (formData) => apiClient.post('/api/v1/hr/documents/', formData),
+        deleteDocument: async (id) => apiClient.delete(`/api/v1/hr/documents/${id}/`)
     },
 
     // Sales Management (Legacy POS)
@@ -540,6 +577,88 @@ export const apiClient = {
     company: {
         getInfo: async () => {
             return apiClient.get('/api/v1/company/');
+        },
+        list: async () => {
+            try {
+                const data = await apiClient.get('/api/v1/company/');
+                if (Array.isArray(data)) return data;
+                if (Array.isArray(data?.results)) return data.results;
+                if (data && (data.id || data.name)) return [data];
+                return [];
+            } catch {
+                return [];
+            }
+        }
+    },
+
+    // Enterprise Audit Trail API (falls back gracefully to local append-only store when offline)
+    audit: {
+        list: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/audit-logs/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        log: async (eventPayload) => {
+            return apiClient.post('/api/v1/audit-logs/', eventPayload);
+        }
+    },
+
+    // Company-Scoped SQL Backups & Recovery API
+    backups: {
+        list: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/backups/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        create: async (payload = {}) => {
+            return apiClient.post('/api/v1/backups/create/', payload);
+        },
+        download: async (backupId) => {
+            const token = localStorage.getItem(TOKEN_KEY);
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            const response = await fetch(`${API_BASE_URL}/api/v1/backups/${backupId}/download/`, {
+                method: 'GET',
+                headers
+            });
+            if (!response.ok) {
+                throw new Error(`Backup download failed (${response.status})`);
+            }
+            return await response.blob();
+        },
+        restore: async (backupId, payload = {}) => {
+            return apiClient.post(`/api/v1/backups/${backupId}/restore/`, payload);
+        },
+        updateSchedule: async (payload = {}) => {
+            return apiClient.put('/api/v1/backups/schedule/', payload);
+        }
+    },
+
+    // Backend-Verified M-Pesa & Bank Statement Reconciliation (PDF & CSV)
+    reconciliation: {
+        listStatements: async (params = {}) => {
+            const data = await apiClient.get('/api/v1/accounting/reconciliation/statements/', { params });
+            return Array.isArray(data) ? data : (data?.results || []);
+        },
+        importStatement: async (file, { channel = 'AUTO', password = '' } = {}) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('channel', channel);
+            if (password) formData.append('password', password);
+            return apiClient.post('/api/v1/accounting/reconciliation/import/', formData);
+        },
+        autoReconcile: async (payload = {}) => {
+            return apiClient.post('/api/v1/accounting/reconciliation/auto-match/', payload);
+        },
+        manualMatch: async (statementId, payload) => {
+            return apiClient.post(`/api/v1/accounting/reconciliation/statements/${statementId}/match/`, payload);
+        },
+        unlinkMatch: async (statementId) => {
+            return apiClient.post(`/api/v1/accounting/reconciliation/statements/${statementId}/unlink/`, {});
+        },
+        markContra: async (statementId) => {
+            return apiClient.post(`/api/v1/accounting/reconciliation/statements/${statementId}/contra/`, {});
+        },
+        postCharges: async (statementIds = []) => {
+            return apiClient.post('/api/v1/accounting/reconciliation/post-charges/', { statement_ids: statementIds });
         }
     },
 

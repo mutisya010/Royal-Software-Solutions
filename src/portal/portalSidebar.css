@@ -1,0 +1,499 @@
+/* ==========================================================================
+   ADMIN PORTAL — OPTION B: TOP MODULE SWITCHER + FOCUSED SINGLE SIDEBAR
+   Dark Teal (#06272e / #041b20) + Burnt Orange (#e6511e)
+   ========================================================================== */
+
+.psb-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: #f8fafc;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ── Fixed Dark-Teal Single Sidebar (264px) ── */
+.psb-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 264px;
+  background: linear-gradient(180deg, #06272e 0%, #041b20 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  z-index: 1050;
+  box-shadow: 4px 0 24px rgba(2, 14, 18, 0.18);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+}
+
+.psb-sidebar.is-collapsed {
+  transform: translateX(-100%);
+}
+
+/* ── Brand Row ── */
+.psb-brand-row {
+  height: 64px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.psb-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.psb-brand-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.psb-brand-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.psb-brand-name {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.psb-brand-env {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d6a94e;
+}
+
+.psb-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(226, 241, 244, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.psb-close-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* ── Top Module Switcher ── */
+.psb-switcher-wrap {
+  position: relative;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.psb-switcher-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.psb-switcher-trigger:hover,
+.psb-switcher-trigger.is-open {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(230, 81, 30, 0.55);
+  box-shadow: 0 6px 18px rgba(2, 14, 18, 0.28);
+}
+
+.psb-switcher-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.psb-switcher-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(230, 81, 30, 0.18);
+  border: 1px solid rgba(230, 81, 30, 0.4);
+  color: #fb926c;
+  flex-shrink: 0;
+}
+
+.psb-switcher-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.psb-switcher-kicker {
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(196, 222, 228, 0.58);
+}
+
+.psb-switcher-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.psb-switcher-chev {
+  color: rgba(196, 222, 228, 0.65);
+  flex-shrink: 0;
+}
+
+/* ── Module Switcher Popover ── */
+.psb-switcher-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 12px;
+  right: 12px;
+  z-index: 1200;
+  border-radius: 14px;
+  background: #072d35;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 48px rgba(2, 12, 16, 0.65);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: min(440px, calc(100vh - 180px));
+}
+
+.psb-popover-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(4, 24, 29, 0.65);
+}
+
+.psb-popover-search svg {
+  color: rgba(196, 222, 228, 0.55);
+  flex-shrink: 0;
+}
+
+.psb-popover-search input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-family: inherit;
+}
+
+.psb-popover-search input::placeholder {
+  color: rgba(196, 222, 228, 0.45);
+}
+
+.psb-popover-list {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.psb-popover-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: rgba(226, 241, 244, 0.86);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.psb-popover-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.psb-popover-item.is-active {
+  background: rgba(230, 81, 30, 0.18);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.psb-popover-item-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.psb-popover-item-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 241, 244, 0.78);
+  flex-shrink: 0;
+}
+
+.psb-popover-item.is-active .psb-popover-item-icon {
+  background: #e6511e;
+  color: #ffffff;
+}
+
+.psb-popover-check {
+  color: #fb926c;
+  flex-shrink: 0;
+}
+
+/* ── Focused Contextual Navigation Body ── */
+.psb-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.psb-nav-scroll::-webkit-scrollbar,
+.psb-popover-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.psb-nav-scroll::-webkit-scrollbar-thumb,
+.psb-popover-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+}
+
+.psb-back-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(196, 222, 228, 0.68);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.psb-back-home:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.psb-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.psb-group-title {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(196, 222, 228, 0.48);
+  padding: 0 10px 4px;
+}
+
+.psb-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: rgba(226, 241, 244, 0.8);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.psb-nav-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.psb-nav-item.is-active {
+  background: rgba(230, 81, 30, 0.16);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.psb-nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #e6511e;
+}
+
+.psb-nav-item-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(196, 222, 228, 0.6);
+  flex-shrink: 0;
+}
+
+.psb-nav-item:hover .psb-nav-item-icon {
+  color: rgba(248, 250, 252, 0.9);
+}
+
+.psb-nav-item.is-active .psb-nav-item-icon {
+  color: #fb926c;
+}
+
+.psb-nav-item-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.psb-nav-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(230, 81, 30, 0.22);
+  color: #fb926c;
+}
+
+/* ── Bottom Utility Dock ── */
+.psb-footer {
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(2, 16, 20, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.psb-footer-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.psb-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(226, 241, 244, 0.8);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.psb-footer-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.psb-footer-btn--danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+/* ── Main Content Wrapper ── */
+.psb-main-wrapper {
+  flex: 1;
+  min-width: 0;
+  margin-left: 264px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  transition: margin-left 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.psb-main-wrapper.is-expanded {
+  margin-left: 0;
+}
+
+/* ── Mobile Backdrop ── */
+.psb-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 14, 18, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1040;
+}
+
+@media (max-width: 1024px) {
+  .psb-main-wrapper {
+    margin-left: 0 !important;
+  }
+}

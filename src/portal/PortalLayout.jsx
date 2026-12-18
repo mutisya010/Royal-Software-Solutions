@@ -3,34 +3,31 @@ import { Outlet, Link, useLocation, useSearchParams, useNavigate } from 'react-r
 import { useCompany } from '../services/CompanyContext';
 import { apiClient } from '../services/apiClient';
 import { MODULE_NAV_CONFIG, canAccessModule } from './navigationConfig';
-import SecondarySidebar from './SecondarySidebar';
+import PortalSidebar from './PortalSidebar';
+import './portalSidebar.css';
 import {
     PanelLeft,
     User,
     DollarSign,
-    Users,
-    Headset,
     Bell,
     Search,
     LogOut,
     ChevronRight,
-    ChevronDown,
     MessageSquare,
-    Sliders,
     Settings,
     Shield,
-    Plus,
-    Sparkles,
-    CheckCircle2
+    Plus
 } from 'lucide-react';
 
 const PortalLayout = () => {
-    const [isSecondaryOpen, setIsSecondaryOpen] = useState(true);
-    const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-    const [isMobile, setIsMobile] = useState(false);
+    const [sidebarOpen, setSidebarOpen] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth > 1024 : true
+    );
+    const [isMobile, setIsMobile] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth <= 1024 : false
+    );
     const [userRole, setUserRole] = useState('Admin');
-    const [showNotifications, setShowNotifications] = useState(false);
-    const [showProfileMenu, setShowProfileMenu] = useState(false);
+    const [overlayState, setOverlayState] = useState({ key: '', type: null });
     const [adminName, setAdminName] = useState('Administrator');
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -41,6 +38,12 @@ const PortalLayout = () => {
     const location = useLocation();
     const [searchParams] = useSearchParams();
     const currentViewParam = searchParams.get('view') || 'dashboard';
+    const showNotifications = overlayState.key === location.key && overlayState.type === 'notifications';
+    const showProfileMenu = overlayState.key === location.key && overlayState.type === 'profile';
+    const setShowNotifications = (val) =>
+        setOverlayState({ key: location.key, type: val ? 'notifications' : null });
+    const setShowProfileMenu = (val) =>
+        setOverlayState({ key: location.key, type: val ? 'profile' : null });
 
     // 1. Identify active primary module from current route
     const activeModule = MODULE_NAV_CONFIG.find(m => location.pathname.startsWith(m.path)) || MODULE_NAV_CONFIG[0];
@@ -98,36 +101,14 @@ const PortalLayout = () => {
         const handleResize = () => {
             const mobile = window.innerWidth <= 1024;
             setIsMobile(mobile);
-            if (mobile) {
-                setIsSecondaryOpen(false);
-            } else {
-                if (activeModule && activeModule.hasSubmenu) {
-                    setIsSecondaryOpen(true);
-                }
-            }
+            setSidebarOpen(!mobile);
         };
 
-        handleResize();
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    // 4. Update secondary sidebar visibility upon route change
-    useEffect(() => {
-        setMobileDrawerOpen(false);
-        setShowNotifications(false);
-        setShowProfileMenu(false);
-
-        if (!isMobile) {
-            if (activeModule && activeModule.hasSubmenu) {
-                setIsSecondaryOpen(true);
-            } else {
-                setIsSecondaryOpen(false);
-            }
-        }
-    }, [location.pathname, isMobile]);
-
-    // 5. Global Command-K keyboard shortcut to focus global search
+    // 4. Global Command-K keyboard shortcut to focus global search
     useEffect(() => {
         const handleKeyDown = (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -138,12 +119,6 @@ const PortalLayout = () => {
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
-
-    // 6. Close dropdowns on view change or clicking away
-    useEffect(() => {
-        setShowNotifications(false);
-        setShowProfileMenu(false);
-    }, [currentViewParam]);
 
     // Filter modules based on authenticated user's Django roles & permissions
     const filteredModules = MODULE_NAV_CONFIG.filter(module => canAccessModule(module, currentUser));
@@ -253,137 +228,36 @@ const PortalLayout = () => {
         }
     };
 
-    // Secondary sidebar display state
-    const showSecondary = activeModule.hasSubmenu && (isMobile ? mobileDrawerOpen : isSecondaryOpen);
-
     return (
-        <div className={`portal-layout icon-rail-layout ${showSecondary ? 'secondary-visible' : 'secondary-hidden'}`}>
-            {/* ========================================================================= */}
-            {/* 1. PRIMARY SIDEBAR: SLIM, NON-EXPANDABLE ICON RAIL (Labels Never Displayed) */}
-            {/* ========================================================================= */}
-            <aside className="portal-icon-rail" aria-label="Primary Navigation Rail">
-                {/* Brand Logo (Centered, No Label) */}
-                <div className="rail-logo-container">
-                    <Link to="/portal/admin/dashboard" className="rail-logo-link" title="Dashboard">
-                        <img
-                            src={company.logo || '/logo (2).png'}
-                            alt={company.name || 'Royal Software Solutions'}
-                            className="rail-logo-img"
-                            onError={(e) => { e.target.src = '/logo (2).png'; }}
-                        />
-                    </Link>
-                </div>
+        <div className="psb-layout">
+            {/* 1. UNIFIED SINGLE FOCUSED SIDEBAR WITH TOP MODULE SWITCHER */}
+            <PortalSidebar
+                modules={filteredModules}
+                activeModule={activeModule}
+                activeView={currentViewParam}
+                isOpen={sidebarOpen}
+                onClose={() => setSidebarOpen(false)}
+                company={company}
+                user={currentUser}
+                canOpenSettings={canOpenSettings}
+                onLogout={() => apiClient.auth.logout()}
+            />
 
-                {/* Primary Nav Icons (Icon-Only, Centered) */}
-                <nav className="rail-nav-center">
-                    {filteredModules.map((module) => {
-                        const ModuleIcon = module.icon;
-                        const isModuleActive = activeModule.id === module.id;
-
-                        return (
-                            <Link
-                                key={module.id}
-                                to={module.path}
-                                className={`rail-icon-btn ${isModuleActive ? 'rail-active' : ''}`}
-                                title={module.label}
-                                aria-label={module.label}
-                                onClick={() => {
-                                    if (module.hasSubmenu) {
-                                        if (isMobile) {
-                                            setMobileDrawerOpen(true);
-                                        } else {
-                                            setIsSecondaryOpen(true);
-                                        }
-                                    } else {
-                                        setIsSecondaryOpen(false);
-                                    }
-                                }}
-                            >
-                                <ModuleIcon size={20} />
-                                {isModuleActive && <span className="rail-active-pill" />}
-                            </Link>
-                        );
-                    })}
-                </nav>
-
-                {/* Rail Bottom Utility Icons */}
-                <div className="rail-nav-bottom">
-                    {canOpenSettings && (
-                    <Link
-                        to="/portal/admin/settings"
-                        className={`rail-icon-btn ${activeModule.id === 'settings' ? 'rail-active' : ''}`}
-                        title="Settings"
-                        aria-label="Settings"
-                    >
-                        <Settings size={20} />
-                    </Link>
-                    )}
-
-                    <Link
-                        to="/portal/admin/profile"
-                        className="rail-icon-btn"
-                        title="My Profile"
-                        aria-label="My Profile"
-                    >
-                        <User size={20} />
-                    </Link>
-
-                    <Link
-                        to="/"
-                        className="rail-icon-btn rail-logout-btn"
-                        title="Sign Out"
-                        aria-label="Sign Out"
-                    >
-                        <LogOut size={19} />
-                    </Link>
-                </div>
-            </aside>
-
-            {/* ========================================================================= */}
-            {/* 2. SECONDARY CONTEXTUAL SIDEBAR (Submenu Navigation Beside Icon Rail)     */}
-            {/* ========================================================================= */}
-            {activeModule.hasSubmenu && (
-                <SecondarySidebar
-                    module={activeModule}
-                    activeView={currentViewParam}
-                    isOpen={showSecondary}
-                    onClose={() => {
-                        if (isMobile) {
-                            setMobileDrawerOpen(false);
-                        } else {
-                            setIsSecondaryOpen(false);
-                        }
-                    }}
-                    companyName={company.name}
-                    user={currentUser}
-                />
-            )}
-
-            {/* ========================================================================= */}
-            {/* 3. MAIN CONTENT WORKSPACE                                                 */}
-            {/* ========================================================================= */}
-            <div className={`portal-main-wrapper ${showSecondary ? 'with-secondary' : 'rail-only'}`}>
+            {/* 2. MAIN CONTENT WORKSPACE */}
+            <div className={`psb-main-wrapper ${sidebarOpen && !isMobile ? '' : 'is-expanded'}`}>
                 {/* Global Topbar: Modern SaaS Top Navigation Bar */}
                 <header className="portal-topbar h-16 sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
-                    {/* 1. Left Section — Navigation Context & Breadcrumbs */}
+                    {/* 1. Left Section — Sidebar Toggle & Breadcrumbs */}
                     <div className="topbar-left flex items-center gap-3">
-                        {/* Toggle button to expand/collapse secondary sidebar */}
-                        {activeModule.hasSubmenu && (
-                            <button
-                                className={`secondary-toggle-bar-btn w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors ${showSecondary ? 'active' : ''}`}
-                                onClick={() => {
-                                    if (isMobile) {
-                                        setMobileDrawerOpen(!mobileDrawerOpen);
-                                    } else {
-                                        setIsSecondaryOpen(!isSecondaryOpen);
-                                    }
-                                }}
-                                title={showSecondary ? 'Collapse Sidebar' : 'Expand Sidebar'}
-                                aria-label="Toggle Submenu Sidebar"
-                            >
-                                <PanelLeft size={18} />
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            className={`secondary-toggle-bar-btn w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors ${sidebarOpen ? 'active' : ''}`}
+                            onClick={() => setSidebarOpen((prev) => !prev)}
+                            title={sidebarOpen ? 'Collapse Sidebar' : 'Expand Sidebar'}
+                            aria-label="Toggle Sidebar"
+                        >
+                            <PanelLeft size={18} />
+                        </button>
 
                         {/* Vertical Divider */}
                         <div className="h-5 w-px bg-slate-200 desktop-only" />
@@ -583,10 +457,10 @@ const PortalLayout = () => {
             </div>
 
             {/* Mobile Backdrop Overlay */}
-            {isMobile && mobileDrawerOpen && (
+            {isMobile && sidebarOpen && (
                 <div
-                    className="portal-mobile-overlay"
-                    onClick={() => setMobileDrawerOpen(false)}
+                    className="psb-mobile-backdrop"
+                    onClick={() => setSidebarOpen(false)}
                 />
             )}
 
